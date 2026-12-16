@@ -16,3 +16,10 @@ Before changing code, read and follow [the Ponytail lazy senior dev skill](.agen
 
 For tasks that change how the product looks or feels, read and follow [UI UX Pro Max](.agents/skills/ui-ux-pro-max/SKILL.md) as well. Load its search data and references only when relevant.
 
+## UI components
+
+- Treat components in `src/components/ui` as project-owned APIs built on shadcn/ui. Keep shadcn's accessible primitives and conventions, and add a small convenience prop when it removes repeated usage work.
+- Add convenience behavior to the existing component rather than layering a second wrapper unless the codebase needs a separate public API.
+- Keep native semantics intact; document combinations that cannot be made safe, such as loading state on an anchor rendered with `asChild`.
+- Update the component's `/dev` detail page whenever its public props or states change.
+
