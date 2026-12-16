@@ -1,12 +1,16 @@
+import { Route, Routes } from 'react-router'
 import DevCatalog from '@/pages/dev-catalog';
 import ButtonDetail from '@/pages/button-detail';
 
 function App() {
-  const path = window.location.pathname.replace(/\/$/, '')
-
-  if (path === '/dev/components/button') return <ButtonDetail />
-  if (path === '/dev') return <DevCatalog />
-  return <main className="min-h-svh bg-background" />
+  return (
+    <Routes>
+      <Route path="/" element={<main className="min-h-svh bg-background" />} />
+      <Route path="/dev" element={<DevCatalog />} />
+      <Route path="/dev/components/button" element={<ButtonDetail />} />
+      <Route path="*" element={<main className="min-h-svh bg-background" />} />
+    </Routes>
+  )
 }
 
 export default App;

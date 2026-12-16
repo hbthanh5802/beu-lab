@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import { ArrowUpRight, Box, Check, Command, Layers3, Search } from "lucide-react"
+import { Link } from "react-router"
 
 const catalog = [
   { name: "Button", group: "Basics", note: "Hành động và trạng thái", ready: true },
@@ -53,10 +54,10 @@ function DevCatalog() {
     <main className="min-h-svh bg-background text-foreground">
       <header className="border-b border-border/70">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
-          <a href="/dev" className="flex items-center gap-2.5 font-semibold tracking-tight" aria-label="beu-lab UI catalog">
+          <Link to="/dev" className="flex items-center gap-2.5 font-semibold tracking-tight" aria-label="beu-lab UI catalog">
             <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Layers3 className="size-4" aria-hidden="true" /></span>
             <span>beu-lab <span className="font-normal text-muted-foreground">/ UI</span></span>
-          </a>
+          </Link>
           <div className="flex items-center gap-2 text-xs text-muted-foreground"><Command className="size-3.5" aria-hidden="true" /> Component library</div>
         </div>
       </header>
@@ -124,9 +125,9 @@ function DevCatalog() {
                     <p className="mt-1 text-sm text-muted-foreground">{component.note}</p>
                   </div>
                   {component.ready ? (
-                    <a href="/dev/components/button" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <Link to="/dev/components/button" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       Chi tiết <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                    </a>
+                    </Link>
                   ) : <span className="text-xs text-muted-foreground">Sắp có</span>}
                 </div>
               </article>
