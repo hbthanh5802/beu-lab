@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react"
 import { Link } from "react-router"
 import { PasswordInput } from "@/components/ui/password-input"
+import { CodeExamples } from "@/components/dev/code-examples"
 
 function PasswordInputDetail() {
   return (
@@ -88,6 +89,10 @@ function PasswordInputDetail() {
             <li>Component không chặn paste hay ghi đè `autoComplete`; tiếp tục dùng password manager và đặt `current-password`/`new-password` theo luồng.</li>
           </ul>
         </aside>
+        <CodeExamples examples={[
+          { title: "Đăng nhập", description: "Dùng autocomplete hiện có để hỗ trợ trình quản lý mật khẩu và gắn lỗi xác thực.", code: `<PasswordInput\n  label="Mật khẩu"\n  name="password"\n  autoComplete="current-password"\n  value={password}\n  onChange={(event) => setPassword(event.target.value)}\n  error={loginError}\n  required\n/>` },
+          { title: "Tạo mật khẩu mới", description: "Dùng new-password và đặt giới hạn theo chính sách của sản phẩm.", code: `<PasswordInput\n  label="Mật khẩu mới"\n  name="newPassword"\n  autoComplete="new-password"\n  minLength={12}\n  description="Tối thiểu 12 ký tự."\n  required\n/>` },
+        ]} />
       </div>
     </main>
   )

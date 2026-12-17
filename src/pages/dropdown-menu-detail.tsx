@@ -3,6 +3,7 @@ import { ArrowLeft, Copy, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { Link } from "react-router"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, type DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { CodeExamples } from "@/components/dev/code-examples"
 
 function DropdownMenuDetail() {
   const [lastAction, setLastAction] = useState("Chưa chọn hành động")
@@ -96,6 +97,10 @@ function DropdownMenuDetail() {
           </div>
           <p className="mt-3 text-sm text-muted-foreground">Menu hỗ trợ điều hướng bàn phím, đóng bằng Escape và đưa focus về trigger khi đóng. Navigation Menu và submenu không thuộc component này.</p>
         </section>
+        <CodeExamples examples={[
+          { title: "Menu có icon, shortcut và hành động nguy hiểm", description: "Nhóm các hành động liên quan và tách riêng mục phá hủy.", code: `const items: DropdownMenuItem[] = [\n  { label: "Chỉnh sửa", icon: <Pencil />, shortcut: "⌘E", onSelect: handleEdit },\n  { label: "Nhân bản", icon: <Copy />, onSelect: handleDuplicate },\n  { type: "separator" },\n  { label: "Xóa", variant: "destructive", onSelect: handleDelete },\n]\n\n<DropdownMenu trigger={<Button variant="outline">Tác vụ</Button>} items={items} />` },
+          { title: "Điều khiển trạng thái mở", description: "Dùng open/onOpenChange khi menu cần đồng bộ với một luồng UI khác.", code: `<DropdownMenu\n  trigger={<Button variant="ghost" aria-label="Tùy chọn">•••</Button>}\n  items={items}\n  open={menuOpen}\n  onOpenChange={setMenuOpen}\n  align="end"\n  sideOffset={6}\n/>` },
+        ]} />
       </div>
     </main>
   )

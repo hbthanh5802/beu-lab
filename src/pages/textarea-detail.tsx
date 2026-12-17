@@ -2,6 +2,7 @@ import { useState } from "react"
 import { ArrowLeft } from "lucide-react"
 import { Link } from "react-router"
 import { Textarea } from "@/components/ui/textarea"
+import { CodeExamples } from "@/components/dev/code-examples"
 
 const maxLength = 240
 
@@ -122,6 +123,10 @@ function TextareaDetail() {
             <li>`rows`, `maxLength`, `required`, `disabled`, `value` và `onChange` giữ nguyên hành vi native.</li>
           </ul>
         </aside>
+        <CodeExamples examples={[
+          { title: "Controlled textarea có giới hạn", description: "Dùng onChange để cập nhật nội dung và hiển thị số ký tự còn lại.", code: `const [message, setMessage] = useState("")\nconst maxLength = 240\n\n<Textarea\n  label="Tin nhắn"\n  value={message}\n  onChange={(event) => setMessage(event.target.value)}\n  maxLength={maxLength}\n  rows={4}\n  description={maxLength - message.length + " ký tự còn lại"}\n/>` },
+          { title: "Trường bắt buộc có lỗi", description: "Giữ lỗi cạnh textarea để người dùng biết cách sửa.", code: `<Textarea\n  label="Lý do yêu cầu"\n  name="reason"\n  placeholder="Mô tả ngắn gọn..."\n  error={reasonError}\n  required\n/>` },
+        ]} />
       </div>
     </main>
   )

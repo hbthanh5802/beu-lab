@@ -2,6 +2,7 @@ import { useState } from "react"
 import { ArrowLeft } from "lucide-react"
 import { Link } from "react-router"
 import { Select, type SelectOption } from "@/components/ui/select"
+import { CodeExamples } from "@/components/dev/code-examples"
 
 const roleOptions: SelectOption[] = [
   { value: "viewer", label: "Người xem" },
@@ -101,6 +102,10 @@ function SelectDetail() {
           </div>
           <p className="mt-3 text-sm text-muted-foreground">Select hiện hỗ trợ chọn một mục. Với tìm kiếm hoặc chọn nhiều mục, dùng component chuyên biệt tương ứng.</p>
         </section>
+        <CodeExamples examples={[
+          { title: "Select không cần state", description: "Dùng defaultValue và name khi form xử lý submit theo chuẩn HTML.", code: `<Select\n  label="Ngôn ngữ"\n  name="language"\n  defaultValue="vi"\n  options={[\n    { value: "vi", label: "Tiếng Việt" },\n    { value: "en", label: "English" },\n    { value: "ja", label: "日本語", disabled: true },\n  ]}\n/>` },
+          { title: "Controlled với lỗi xác thực", description: "Đưa giá trị vào state khi cần kiểm tra hoặc đồng bộ với form cha.", code: `<Select\n  label="Vai trò"\n  description="Chọn quyền truy cập thành viên."\n  options={roleOptions}\n  value={role}\n  onValueChange={setRole}\n  error={roleError}\n  required\n/>` },
+        ]} />
       </div>
     </main>
   )

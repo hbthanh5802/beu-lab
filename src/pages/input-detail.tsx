@@ -2,6 +2,7 @@ import { useState } from "react"
 import { ArrowLeft } from "lucide-react"
 import { Link } from "react-router"
 import { Input } from "@/components/ui/input"
+import { CodeExamples } from "@/components/dev/code-examples"
 
 const inputTypes = ["text", "email", "search", "url", "number"] as const
 
@@ -138,6 +139,10 @@ function InputDetail() {
             <li>Dùng `required` native; dấu * chỉ là chỉ báo trực quan và được ẩn với screen reader.</li>
           </ul>
         </aside>
+        <CodeExamples examples={[
+          { title: "Form có kiểm tra lỗi", description: "Kết hợp state, error và required; giữ thông báo ngay cạnh trường nhập.", code: `const [email, setEmail] = useState("")\nconst emailError = email && !email.includes("@") ? "Email chưa hợp lệ." : undefined\n\n<Input\n  label="Email công việc"\n  type="email"\n  autoComplete="email"\n  value={email}\n  onChange={(event) => setEmail(event.target.value)}\n  error={emailError}\n  required\n/>` },
+          { title: "Nhập mã số giữ số 0 đầu", description: "Dùng text với inputMode numeric cho mã định danh thay vì spinbutton.", code: `<Input\n  label="Mã bưu chính"\n  type="text"\n  inputMode="numeric"\n  autoComplete="postal-code"\n  maxLength={10}\n  placeholder="00100"\n/>` },
+        ]} />
       </div>
     </main>
   )
