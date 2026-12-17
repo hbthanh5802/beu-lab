@@ -139,6 +139,19 @@
   }
 }
 
+@keyframes skeleton-wave {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-animation="wave"]::before {
+    animation: none;
+    transform: translateX(0);
+  }
+}
+
 [data-slot="accordion-content"][data-state="open"] {
   animation: beu-accordion-expand 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }

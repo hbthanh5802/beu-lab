@@ -3,6 +3,11 @@ import { Route, Routes } from 'react-router'
 import DevCatalog from '@/pages/dev-catalog';
 
 const ButtonDetail = lazy(() => import('@/pages/button-detail'))
+const BadgeDetail = lazy(() => import('@/pages/badge-detail'))
+const AvatarDetail = lazy(() => import('@/pages/avatar-detail'))
+const CardDetail = lazy(() => import('@/pages/card-detail'))
+const SkeletonDetail = lazy(() => import('@/pages/skeleton-detail'))
+const PaginationDetail = lazy(() => import('@/pages/pagination-detail'))
 const InputDetail = lazy(() => import('@/pages/input-detail'))
 const TextareaDetail = lazy(() => import('@/pages/textarea-detail'))
 const PasswordInputDetail = lazy(() => import('@/pages/password-input-detail'))
@@ -32,6 +37,11 @@ function App() {
         <Route path="/" element={<main className="min-h-svh bg-background" />} />
         <Route path="/dev" element={<DevCatalog />} />
         <Route path="/dev/components/button" element={<ButtonDetail />} />
+        <Route path="/dev/components/badge" element={<BadgeDetail />} />
+        <Route path="/dev/components/avatar" element={<AvatarDetail />} />
+        <Route path="/dev/components/card" element={<CardDetail />} />
+        <Route path="/dev/components/skeleton" element={<SkeletonDetail />} />
+        <Route path="/dev/components/pagination" element={<PaginationDetail />} />
         <Route path="/dev/components/input" element={<InputDetail />} />
         <Route path="/dev/components/password-input" element={<PasswordInputDetail />} />
         <Route path="/dev/components/textarea" element={<TextareaDetail />} />
