@@ -55,8 +55,7 @@ const sizeOptions = {
   arrow: { label: 'Độ dày nét', initial: 4, min: 1, max: 24 },
   text: { label: 'Cỡ chữ', initial: 28, min: 12, max: 64 },
   blur: { label: 'Mức làm mờ', initial: 40, min: 5, max: 160 },
-  mosaic: { label: 'Độ dày viền', initial: 3, min: 1, max: 16 },
-} satisfies Record<AnnotationKind, { label: string; initial: number; min: number; max: number }>
+} satisfies Record<Exclude<AnnotationKind, 'mosaic'>, { label: string; initial: number; min: number; max: number }>
 
 const shortcuts: Record<string, AnnotationTool> = { v: 'select', n: 'number', r: 'rectangle', a: 'arrow', t: 'text', b: 'blur', m: 'mosaic' }
 const clone = (items: Annotation[]) => items.map((item) => ({ ...item }))
@@ -156,9 +155,9 @@ export default function ImageAnnotator() {
   const [color, setColor] = useState('#E53935')
   const [textColor, setTextColor] = useState('#E53935')
   const [toolSizes, setToolSizes] = useState<Partial<Record<AnnotationKind, number>>>({})
-  const drawingTool = tool === 'select' ? null : tool
+  const drawingTool = tool === 'select' || tool === 'mosaic' ? null : tool
   const sizeOption = drawingTool ? sizeOptions[drawingTool] : null
-  const size = drawingTool ? toolSizes[drawingTool] ?? sizeOptions[drawingTool].initial : 0
+  const size = drawingTool ? toolSizes[drawingTool] ?? sizeOptions[drawingTool].initial : 1
   const [autoNumber, setAutoNumber] = useState(true)
   const [nextNumber, setNextNumber] = useState(1)
   const [fillOpacity, setFillOpacity] = useState(0)

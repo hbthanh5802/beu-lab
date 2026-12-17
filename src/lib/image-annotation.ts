@@ -174,9 +174,6 @@ export function drawAnnotations(
         context.drawImage(tiny, 0, 0, tiny.width, tiny.height, left, top, width, height)
         context.imageSmoothingEnabled = true
       }
-      context.strokeStyle = `${item.color}cc`
-      context.lineWidth = item.size
-      context.strokeRect(left, top, width, height)
     }
     context.restore()
   }

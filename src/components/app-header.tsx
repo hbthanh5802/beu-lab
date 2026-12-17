@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { Boxes, House, Wrench } from 'lucide-react'
+import { House, Wrench } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
+import brandIcon from '@/assets/beu-lab.svg'
 import { Button } from '@/components/ui/button'
 
 type AppSection = 'tools' | 'dev'
@@ -17,7 +18,7 @@ function AppHeader({ activeSection, contextLabel, actions }: AppHeaderProps) {
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
         <Link to="/" aria-label="beu-lab — trang công cụ" className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Boxes className="size-4" aria-hidden="true" /></span>
+          <img src={brandIcon} width={32} height={32} alt="" className="size-8" />
           <span className="text-sm font-semibold tracking-tight">beu-lab</span>
         </Link>
 
