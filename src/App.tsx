@@ -17,6 +17,8 @@ const EmptyStateDetail = lazy(() => import('@/pages/empty-state-detail'))
 const SonnerDetail = lazy(() => import('@/pages/sonner-detail'))
 const DialogDetail = lazy(() => import('@/pages/dialog-detail'))
 const AlertDialogDetail = lazy(() => import('@/pages/alert-dialog-detail'))
+const SheetDetail = lazy(() => import('@/pages/sheet-detail'))
+const PopoverDetail = lazy(() => import('@/pages/popover-detail'))
 
 function App() {
   return (
@@ -39,6 +41,8 @@ function App() {
         <Route path="/dev/components/sonner" element={<SonnerDetail />} />
         <Route path="/dev/components/dialog" element={<DialogDetail />} />
         <Route path="/dev/components/alert-dialog" element={<AlertDialogDetail />} />
+        <Route path="/dev/components/sheet" element={<SheetDetail />} />
+        <Route path="/dev/components/popover" element={<PopoverDetail />} />
         <Route path="*" element={<main className="min-h-svh bg-background" />} />
       </Routes>
     </Suspense>
