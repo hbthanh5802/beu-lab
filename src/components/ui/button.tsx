@@ -59,22 +59,21 @@ function Button({
   variant = "default",
   ...props
 }: ButtonProps) {
-  const Comp = asChild ? Slot.Root : "button"
+  const sharedProps = {
+    ...props,
+    "data-slot": "button",
+    "data-variant": variant,
+    "data-size": size,
+    "aria-busy": isLoading || ariaBusy || undefined,
+    className: cn(buttonVariants({ variant, size, className })),
+  }
 
-  return (
-    <Comp
-      {...props}
-      data-slot="button"
-      data-variant={variant}
-      data-size={size}
-      aria-busy={isLoading || ariaBusy || undefined}
-      disabled={disabled || isLoading}
-      className={cn(buttonVariants({ variant, size, className }))}
-    >
-      {isLoading && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-      {children}
-    </Comp>
-  )
+  if (asChild) return <Slot.Root {...sharedProps}>{children}</Slot.Root>
+
+  return <button {...sharedProps} disabled={disabled || isLoading}>
+    {isLoading && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+    {children}
+  </button>
 }
 
 export { Button }

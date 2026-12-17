@@ -1,5 +1,5 @@
+import { AppHeader } from '@/components/app-header'
 import { useState } from "react"
-import { ArrowLeft } from "lucide-react"
 import { Link } from "react-router"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -15,14 +15,7 @@ function InputDetail() {
 
   return (
     <main className="min-h-svh bg-background text-foreground">
-      <header className="border-b border-border/70">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-          <Link to="/dev" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <ArrowLeft className="mr-2 inline size-4" aria-hidden="true" /> Tất cả components
-          </Link>
-          <span className="text-sm font-medium">beu-lab <span className="font-normal text-muted-foreground">/ UI</span></span>
-        </div>
-      </header>
+      <AppHeader activeSection="dev" />
 
       <div className="mx-auto max-w-6xl px-5 pb-20 pt-10 sm:px-8 sm:pt-14">
         <nav aria-label="Breadcrumb" className="mb-7 text-sm text-muted-foreground">

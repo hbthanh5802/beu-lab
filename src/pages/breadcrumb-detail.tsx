@@ -1,5 +1,5 @@
-import { ArrowLeft, Layers3 } from "lucide-react"
-import { Link } from "react-router"
+import { AppHeader } from '@/components/app-header'
+import { Layers3 } from "lucide-react"
 import { Breadcrumb, type BreadcrumbItem } from "@/components/ui/breadcrumb"
 import { CodeExamples } from "@/components/dev/code-examples"
 
@@ -12,7 +12,7 @@ const exampleItems: BreadcrumbItem[] = [
 function BreadcrumbDetail() {
   return (
     <main className="min-h-svh bg-background text-foreground">
-      <header className="border-b border-border/70"><div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8"><Link to="/dev" className="text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-2 inline size-4" aria-hidden="true" /> Tất cả components</Link><span className="text-sm font-medium">beu-lab <span className="font-normal text-muted-foreground">/ UI</span></span></div></header>
+      <AppHeader activeSection="dev" />
       <div className="mx-auto max-w-6xl px-5 pb-20 pt-10 sm:px-8 sm:pt-14">
         <Breadcrumb ariaLabel="Đường dẫn trang" items={[{ label: "Components", to: "/dev" }, { label: "Breadcrumb" }]} />
         <div className="mt-7 flex flex-wrap items-center gap-3"><h1 className="text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">Breadcrumb</h1><span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">Installed</span></div>

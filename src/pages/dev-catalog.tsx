@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
-import { ArrowUpRight, Box, Check, Command, Layers3, Search } from "lucide-react"
+import { ArrowUpRight, Box, Check, Command, Search } from "lucide-react"
 import { Link } from "react-router"
+import { AppHeader } from "@/components/app-header"
 
 const catalog: { name: string; group: string; note: string; ready?: boolean; href?: string }[] = [
   { name: "Button", group: "Basics", note: "Hành động và trạng thái", ready: true, href: "/dev/components/button" },
@@ -28,7 +29,7 @@ const catalog: { name: string; group: string; note: string; ready?: boolean; hre
   { name: "Alert Dialog", group: "Feedback", note: "Xác nhận hành động quan trọng", ready: true, href: "/dev/components/alert-dialog" },
   { name: "Sheet", group: "Feedback", note: "Panel trượt từ cạnh màn hình", ready: true, href: "/dev/components/sheet" },
   { name: "Popover", group: "Feedback", note: "Nội dung nổi theo điểm neo", ready: true, href: "/dev/components/popover" },
-  { name: "Tooltip", group: "Feedback", note: "Giải thích ngắn khi cần" },
+  { name: "Tooltip", group: "Feedback", note: "Giải thích ngắn khi cần", ready: true, href: "/dev/components/tooltip" },
   { name: "Sonner", group: "Feedback", note: "Thông báo toast tạm thời", ready: true, href: "/dev/components/sonner" },
   { name: "Progress", group: "Feedback", note: "Tiến độ của một tác vụ" },
   { name: "Skeleton", group: "Feedback", note: "Giữ chỗ khi nội dung đang tải", ready: true, href: "/dev/components/skeleton" },
@@ -54,15 +55,7 @@ function DevCatalog() {
 
   return (
     <main className="min-h-svh bg-background text-foreground">
-      <header className="border-b border-border/70">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
-          <Link to="/dev" className="flex items-center gap-2.5 font-semibold tracking-tight" aria-label="beu-lab UI catalog">
-            <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Layers3 className="size-4" aria-hidden="true" /></span>
-            <span>beu-lab <span className="font-normal text-muted-foreground">/ UI</span></span>
-          </Link>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground"><Command className="size-3.5" aria-hidden="true" /> Component library</div>
-        </div>
-      </header>
+      <AppHeader activeSection="dev" actions={<span className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex"><Command className="size-3.5" aria-hidden="true" /> Component library</span>} />
 
       <div className="mx-auto max-w-7xl px-5 pb-16 pt-12 sm:px-8 sm:pt-16">
         <div className="max-w-3xl">
