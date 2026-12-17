@@ -51,18 +51,18 @@ function ButtonDetail() {
             <div className="grid content-center gap-4 p-5">
               <label className="grid gap-1.5 text-sm font-medium">
                 Variant
-                <select value={variant} onChange={(event) => setVariant(event.target.value as (typeof variants)[number])} className="h-9 rounded-md border border-input bg-background px-2.5 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <select value={variant} onChange={(event) => setVariant(event.target.value as (typeof variants)[number])} className="h-9 cursor-pointer rounded-md border border-input bg-background px-2.5 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   {variants.map((item) => <option key={item} value={item}>{item}</option>)}
                 </select>
               </label>
               <label className="grid gap-1.5 text-sm font-medium">
                 Size
-                <select value={size} onChange={(event) => setSize(event.target.value as (typeof playgroundSizes)[number])} className="h-9 rounded-md border border-input bg-background px-2.5 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <select value={size} onChange={(event) => setSize(event.target.value as (typeof playgroundSizes)[number])} className="h-9 cursor-pointer rounded-md border border-input bg-background px-2.5 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   {playgroundSizes.map((item) => <option key={item} value={item}>{item}</option>)}
                 </select>
               </label>
               <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" checked={disabled} onChange={(event) => setDisabled(event.target.checked)} className="size-4 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                <input type="checkbox" checked={disabled} onChange={(event) => setDisabled(event.target.checked)} className="size-4 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
                 Disabled
               </label>
             </div>

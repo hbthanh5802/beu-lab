@@ -2,23 +2,25 @@ import { useMemo, useState } from "react"
 import { ArrowUpRight, Box, Check, Command, Layers3, Search } from "lucide-react"
 import { Link } from "react-router"
 
-const catalog = [
-  { name: "Button", group: "Basics", note: "Hành động và trạng thái", ready: true },
+const catalog: { name: string; group: string; note: string; ready?: boolean; href?: string }[] = [
+  { name: "Button", group: "Basics", note: "Hành động và trạng thái", ready: true, href: "/dev/components/button" },
   { name: "Badge", group: "Basics", note: "Nhãn trạng thái nhỏ" },
   { name: "Avatar", group: "Basics", note: "Ảnh đại diện và fallback" },
   { name: "Card", group: "Basics", note: "Bề mặt chứa nội dung" },
-  { name: "Separator", group: "Basics", note: "Đường phân cách nội dung" },
-  { name: "Label", group: "Forms", note: "Nhãn truy cập cho trường nhập" },
-  { name: "Input", group: "Forms", note: "Trường nhập một dòng" },
-  { name: "Textarea", group: "Forms", note: "Trường nhập nhiều dòng" },
-  { name: "Select", group: "Forms", note: "Chọn một giá trị từ danh sách" },
+  { name: "Separator", group: "Basics", note: "Đường phân cách nội dung", ready: true },
+  { name: "Label", group: "Forms", note: "Nhãn truy cập cho trường nhập", ready: true },
+  { name: "Field", group: "Forms", note: "Nhãn, mô tả và lỗi cho form field", ready: true },
+  { name: "Input", group: "Forms", note: "Trường nhập một dòng", ready: true, href: "/dev/components/input" },
+  { name: "Password Input", group: "Forms", note: "Nhập mật khẩu với nút hiện/ẩn", ready: true, href: "/dev/components/password-input" },
+  { name: "Textarea", group: "Forms", note: "Trường nhập nhiều dòng", ready: true, href: "/dev/components/textarea" },
+  { name: "Select", group: "Forms", note: "Chọn một giá trị từ danh sách", ready: true, href: "/dev/components/select" },
   { name: "Checkbox", group: "Forms", note: "Chọn nhiều tuỳ chọn" },
   { name: "Radio Group", group: "Forms", note: "Chọn một tuỳ chọn" },
   { name: "Switch", group: "Forms", note: "Bật hoặc tắt cài đặt" },
   { name: "Slider", group: "Forms", note: "Chọn giá trị theo khoảng" },
   { name: "Breadcrumb", group: "Navigation", note: "Đường dẫn phân cấp" },
   { name: "Tabs", group: "Navigation", note: "Chuyển giữa các vùng nội dung" },
-  { name: "Dropdown Menu", group: "Navigation", note: "Menu hành động theo ngữ cảnh" },
+  { name: "Dropdown Menu", group: "Navigation", note: "Menu hành động theo ngữ cảnh", ready: true, href: "/dev/components/dropdown-menu" },
   { name: "Navigation Menu", group: "Navigation", note: "Điều hướng giữa các khu vực" },
   { name: "Pagination", group: "Navigation", note: "Điều hướng qua nhiều trang" },
   { name: "Alert", group: "Feedback", note: "Thông báo trạng thái trong trang" },
@@ -85,7 +87,7 @@ function DevCatalog() {
                 type="button"
                 aria-pressed={activeGroup === group}
                 onClick={() => setActiveGroup(group)}
-                className={`min-h-9 rounded-lg px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeGroup === group ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                className={`min-h-9 cursor-pointer rounded-lg px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeGroup === group ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
               >
                 {group}
               </button>
@@ -124,11 +126,11 @@ function DevCatalog() {
                     <h2 className="font-medium tracking-tight">{component.name}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">{component.note}</p>
                   </div>
-                  {component.ready ? (
-                    <Link to="/dev/components/button" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {component.href ? (
+                    <Link to={component.href} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       Chi tiết <ArrowUpRight className="size-3.5" aria-hidden="true" />
                     </Link>
-                  ) : <span className="text-xs text-muted-foreground">Sắp có</span>}
+                  ) : <span className="text-xs text-muted-foreground">{component.ready ? "Chi tiết sắp có" : "Sắp có"}</span>}
                 </div>
               </article>
             ))}
