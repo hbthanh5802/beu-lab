@@ -3,7 +3,8 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 import { X } from "lucide-react"
 import { cn } from "cn"
 
-type DialogProps = Omit<React.ComponentProps<typeof DialogPrimitive.Root>, "children"> & {
+type DialogProps = Omit<React.ComponentProps<typeof DialogPrimitive.Root>, "children"> &
+  Pick<React.ComponentProps<typeof DialogPrimitive.Content>, "onCloseAutoFocus"> & {
   trigger?: React.ReactElement
   title: React.ReactNode
   description?: React.ReactNode
@@ -13,7 +14,7 @@ type DialogProps = Omit<React.ComponentProps<typeof DialogPrimitive.Root>, "chil
   className?: string
 }
 
-function Dialog({ trigger, title, description, children, actions, closable = true, className, ...props }: DialogProps) {
+function Dialog({ trigger, title, description, children, actions, closable = true, className, onCloseAutoFocus, ...props }: DialogProps) {
   return (
     <DialogPrimitive.Root data-slot="dialog" {...props}>
       {trigger && <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>}
@@ -21,6 +22,7 @@ function Dialog({ trigger, title, description, children, actions, closable = tru
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
           data-slot="dialog-content"
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cn("fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border border-border bg-background p-6 text-foreground shadow-lg outline-none duration-200 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95", className)}
         >
           <div className="flex flex-col gap-2 text-left">

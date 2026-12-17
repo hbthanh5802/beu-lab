@@ -13,7 +13,55 @@ export type Annotation = {
   text?: string
   number?: number
   fillOpacity?: number
+  brush?: { diameter: number; points: ReadonlyArray<{ x: number; y: number }> }
 }
+
+export function getBlurBrushPath(item: Annotation) {
+  const path = new Path2D()
+  if (!item.brush) return path
+
+  const radius = item.brush.diameter / 2
+  let previous: { x: number; y: number } | undefined
+  for (const point of item.brush.points) {
+    const x = item.x + point.x
+    const y = item.y + point.y
+    path.moveTo(x + radius, y)
+    path.arc(x, y, radius, 0, 2 * Math.PI)
+    if (previous) {
+      const dx = x - previous.x
+      const dy = y - previous.y
+      const length = Math.hypot(dx, dy)
+      if (length > 0) {
+        const nx = -dy / length * radius
+        const ny = dx / length * radius
+        // The circles and connecting polygon have the same winding so overlaps stay filled.
+        path.moveTo(previous.x - nx, previous.y - ny)
+        path.lineTo(x - nx, y - ny)
+        path.lineTo(x + nx, y + ny)
+        path.lineTo(previous.x + nx, previous.y + ny)
+        path.closePath()
+      }
+    }
+    previous = { x, y }
+  }
+  return path
+}
+
+const brushSamples = new WeakMap<HTMLImageElement, Map<number, HTMLCanvasElement>>()
+
+function makeBlurSample(image: HTMLImageElement, size: number, x: number, y: number, width: number, height: number) {
+  const sample = document.createElement('canvas')
+  sample.width = Math.max(1, Math.ceil(width / size))
+  sample.height = Math.max(1, Math.ceil(height / size))
+  const context = sample.getContext('2d')
+  if (!context) return null
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(image, x, y, width, height, 0, 0, sample.width, sample.height)
+  return sample
+}
+
+const textLineSpacing = 1.25
+const textLines = (item: Annotation) => (item.text ?? 'Văn bản').split(/\r\n?|\n/)
 
 export function drawAnnotations(
   context: CanvasRenderingContext2D,
@@ -71,17 +119,49 @@ export function drawAnnotations(
     } else if (item.kind === 'text') {
       context.font = `600 ${item.size}px Geist Variable, Arial, sans-serif`
       context.textBaseline = 'top'
-      context.fillText(item.text ?? 'Văn bản', item.x, item.y)
+      textLines(item).forEach((line, index) => {
+        context.fillText(line, item.x, item.y + index * item.size * textLineSpacing)
+      })
+    } else if (item.kind === 'blur' && item.brush) {
+      const samples = brushSamples.get(image) ?? new Map<number, HTMLCanvasElement>()
+      const cached = samples.get(item.size)
+      const sample = cached ?? makeBlurSample(image, item.size, 0, 0, image.naturalWidth, image.naturalHeight)
+      if (sample) {
+        if (!cached) {
+          if (samples.size >= 4) {
+            const oldest = samples.keys().next().value
+            if (oldest !== undefined) samples.delete(oldest)
+          }
+          samples.set(item.size, sample)
+          brushSamples.set(image, samples)
+        }
+        context.clip(getBlurBrushPath(item))
+        const bounds = getAnnotationBounds(context, item)
+        context.clearRect(bounds.left, bounds.top, bounds.width, bounds.height)
+        context.imageSmoothingEnabled = true
+        context.drawImage(sample, 0, 0, image.naturalWidth, image.naturalHeight)
+      }
     } else if (item.kind === 'blur') {
-      context.beginPath()
-      context.rect(left, top, width, height)
-      context.clip()
-      context.filter = `blur(${Math.max(5, item.size)}px)`
-      context.drawImage(image, left, top, width, height, left, top, width, height)
-      context.filter = 'none'
-      context.strokeStyle = `${item.color}cc`
-      context.lineWidth = Math.max(1, item.size / 4)
-      context.strokeRect(left, top, width, height)
+      const x = Math.max(0, Math.floor(left))
+      const y = Math.max(0, Math.floor(top))
+      const right = Math.min(image.naturalWidth, Math.ceil(left + width))
+      const bottom = Math.min(image.naturalHeight, Math.ceil(top + height))
+      if (right > x && bottom > y) {
+        const sampleX = Math.max(0, x - item.size)
+        const sampleY = Math.max(0, y - item.size)
+        const sampleWidth = Math.min(image.naturalWidth, right + item.size) - sampleX
+        const sampleHeight = Math.min(image.naturalHeight, bottom + item.size) - sampleY
+        const sample = makeBlurSample(image, item.size, sampleX, sampleY, sampleWidth, sampleHeight)
+        if (sample) {
+          context.beginPath()
+          context.rect(x, y, right - x, bottom - y)
+          context.clip()
+          // Replace the source pixels so transparency cannot reveal the original underneath.
+          context.clearRect(x, y, right - x, bottom - y)
+          context.imageSmoothingEnabled = true
+          context.drawImage(sample, sampleX, sampleY, sampleWidth, sampleHeight)
+        }
+      }
     } else if (item.kind === 'mosaic') {
       const tiny = document.createElement('canvas')
       tiny.width = Math.max(1, Math.ceil(width / 12))
@@ -117,6 +197,12 @@ export function drawAnnotations(
   context.save()
   context.strokeStyle = '#2563eb'
   context.lineWidth = 1.5 / scale
+  if (item.brush) {
+    context.setLineDash([5 / scale, 4 / scale])
+    context.strokeRect(bounds.left, bounds.top, bounds.width, bounds.height)
+    context.restore()
+    return
+  }
   context.setLineDash([5 / scale, 4 / scale])
   context.strokeRect(bounds.left, bounds.top, bounds.width, bounds.height)
   context.setLineDash([])
@@ -131,12 +217,32 @@ export function drawAnnotations(
 }
 
 export function getAnnotationBounds(context: CanvasRenderingContext2D, item: Annotation) {
+  if (item.brush) {
+    let minX = 0
+    let minY = 0
+    let maxX = 0
+    let maxY = 0
+    for (const point of item.brush.points) {
+      minX = Math.min(minX, point.x)
+      minY = Math.min(minY, point.y)
+      maxX = Math.max(maxX, point.x)
+      maxY = Math.max(maxY, point.y)
+    }
+    const radius = item.brush.diameter / 2
+    return {
+      left: item.x + minX - radius,
+      top: item.y + minY - radius,
+      width: maxX - minX + item.brush.diameter,
+      height: maxY - minY + item.brush.diameter,
+    }
+  }
   if (item.kind === 'text') {
     context.save()
     context.font = `600 ${item.size}px Geist Variable, Arial, sans-serif`
-    const width = Math.max(24, context.measureText(item.text ?? 'Văn bản').width)
+    const lines = textLines(item)
+    const width = lines.reduce((max, line) => Math.max(max, context.measureText(line).width), 24)
     context.restore()
-    return { left: item.x, top: item.y, width, height: item.size * 1.35 }
+    return { left: item.x, top: item.y, width, height: item.size * (1.35 + (lines.length - 1) * textLineSpacing) }
   }
   if (item.kind === 'number') {
     return { left: item.x - item.size, top: item.y - item.size, width: item.size * 2, height: item.size * 2 }

@@ -10,6 +10,7 @@ type SliderProps = Omit<
   value?: number
   defaultValue?: number
   onValueChange?: (value: number) => void
+  onValueCommit?: (value: number) => void
   label?: React.ReactNode
   description?: React.ReactNode
   error?: React.ReactNode
@@ -30,6 +31,7 @@ function Slider({
   max = 100,
   min = 0,
   onValueChange,
+  onValueCommit,
   step = 1,
   value,
   ...props
@@ -56,6 +58,7 @@ function Slider({
         value={value === undefined ? undefined : [value]}
         defaultValue={defaultValue === undefined ? undefined : [defaultValue]}
         onValueChange={(values) => onValueChange?.(values[0] ?? min)}
+        onValueCommit={(values) => onValueCommit?.(values[0] ?? min)}
         aria-invalid={error ? true : ariaInvalid}
         aria-describedby={describedBy}
         data-slot="slider"

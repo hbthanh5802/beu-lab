@@ -78,6 +78,7 @@ function DialogDetail() {
             <tr><td className="px-4 py-3 font-mono">closable</td><td className="px-4 py-3 font-mono">boolean · true</td><td className="px-4 py-3">Hiện hoặc ẩn nút X; Escape vẫn đóng dialog.</td></tr>
             <tr><td className="px-4 py-3 font-mono">open / defaultOpen / onOpenChange</td><td className="px-4 py-3 font-mono">Radix Root props</td><td className="px-4 py-3">Điều khiển trạng thái mở/đóng.</td></tr>
             <tr><td className="px-4 py-3 font-mono">className</td><td className="px-4 py-3 font-mono">string</td><td className="px-4 py-3">Tùy chỉnh khung nội dung dialog.</td></tr>
+            <tr><td className="px-4 py-3 font-mono">onCloseAutoFocus</td><td className="px-4 py-3">Callback</td><td className="px-4 py-3">Chọn nơi trả focus sau khi đóng, ví dụ khi mở hộp thoại bằng thao tác trên canvas.</td></tr>
             <tr><td className="px-4 py-3 font-mono">DialogClose</td><td className="px-4 py-3 font-mono">Radix Close props</td><td className="px-4 py-3">Bọc một nút tùy chỉnh trong actions để đóng dialog.</td></tr>
           </tbody></table></div>
         </section>

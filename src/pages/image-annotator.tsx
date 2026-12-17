@@ -7,15 +7,19 @@ import { AppHeader } from '@/components/app-header'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
 import { AlertDialog } from '@/components/ui/alert-dialog'
+import { Collapsible } from '@/components/ui/collapsible'
+import { Dialog, DialogClose } from '@/components/ui/dialog'
+import { Textarea } from '@/components/ui/textarea'
 import { DropdownMenu } from '@/components/ui/dropdown-menu'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
+import { Sheet } from '@/components/ui/sheet'
 import { Separator } from '@/components/ui/separator'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { Toaster } from '@/components/ui/sonner'
 import { toast } from '@/components/ui/sonner-toast'
-import { drawAnnotations, getAnnotationBounds, type Annotation, type AnnotationKind, type AnnotationTool } from '@/lib/image-annotation'
+import { drawAnnotations, getAnnotationBounds, getBlurBrushPath, type Annotation, type AnnotationKind, type AnnotationTool } from '@/lib/image-annotation'
 
 const palette = [
   { name: 'Đỏ', value: '#E53935' },
@@ -28,25 +32,93 @@ const palette = [
 ]
 const toolOptions: { id: AnnotationTool; label: string; shortcut: string; icon: typeof MousePointer2 }[] = [
   { id: 'select', label: 'Chọn', shortcut: 'V', icon: MousePointer2 },
-  { id: 'number', label: 'Thẻ số', shortcut: 'N', icon: CircleHelp },
+  { id: 'number', label: 'Đánh số', shortcut: 'N', icon: CircleHelp },
   { id: 'rectangle', label: 'Khung', shortcut: 'R', icon: Square },
   { id: 'arrow', label: 'Mũi tên', shortcut: 'A', icon: MoveUpRight },
   { id: 'text', label: 'Văn bản', shortcut: 'T', icon: Type },
   { id: 'blur', label: 'Làm mờ', shortcut: 'B', icon: EyeOff },
   { id: 'mosaic', label: 'Mosaic', shortcut: 'M', icon: Crop },
 ]
+const toolHints: Record<AnnotationTool, string> = {
+  select: 'Bấm vào chú thích để chọn, kéo để di chuyển hoặc nhấn Delete để xóa.',
+  number: 'Bấm lên ảnh để đặt số. Bấm đúp vào số đã đặt để sửa.',
+  rectangle: 'Kéo trên ảnh để khoanh vùng. Chỉnh độ dày viền và độ đậm nền ở bên dưới.',
+  arrow: 'Kéo từ điểm bắt đầu đến nơi đầu mũi tên sẽ chỉ vào.',
+  text: 'Bấm lên ảnh, nhập nội dung rồi chọn Chèn văn bản. Bấm đúp vào chữ để sửa.',
+  blur: 'Kéo để khoanh vùng hoặc chọn Cọ mờ để tô tự do.',
+  mosaic: 'Kéo trên ảnh để tạo vùng làm mờ dạng ô vuông.',
+}
+
 const sizeOptions = {
   number: { label: 'Kích thước thẻ', initial: 28, min: 12, max: 64 },
   rectangle: { label: 'Độ dày viền', initial: 3, min: 1, max: 24 },
   arrow: { label: 'Độ dày nét', initial: 4, min: 1, max: 24 },
   text: { label: 'Cỡ chữ', initial: 28, min: 12, max: 64 },
-  blur: { label: 'Mức làm mờ', initial: 28, min: 5, max: 64 },
+  blur: { label: 'Mức làm mờ', initial: 40, min: 5, max: 160 },
   mosaic: { label: 'Độ dày viền', initial: 3, min: 1, max: 16 },
 } satisfies Record<AnnotationKind, { label: string; initial: number; min: number; max: number }>
 
 const shortcuts: Record<string, AnnotationTool> = { v: 'select', n: 'number', r: 'rectangle', a: 'arrow', t: 'text', b: 'blur', m: 'mosaic' }
 const clone = (items: Annotation[]) => items.map((item) => ({ ...item }))
 const uid = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+
+function AnnotatorHelp() {
+  return (
+    <Sheet title="Hướng dẫn chú thích ảnh"
+      description="Mở ảnh, thêm chú thích rồi lưu kết quả ngay trong trình duyệt."
+      trigger={<Button type="button" variant="ghost" size="sm"><CircleHelp aria-hidden="true" /> Hướng dẫn</Button>}>
+      <div className="space-y-5 text-sm">
+        <section className="space-y-2">
+          <h2 className="font-semibold">1. Mở ảnh</h2>
+          <p className="text-muted-foreground">
+            Chọn ảnh từ thiết bị, kéo thả ảnh vào vùng làm việc hoặc dán bằng <kbd>Ctrl/⌘ + V</kbd>.
+          </p>
+        </section>
+        <section className="space-y-2 border-t border-border pt-4">
+          <h2 className="font-semibold">2. Thêm và chỉnh sửa chú thích</h2>
+          <ul className="space-y-3">
+            {toolOptions.map(({ id, label, shortcut }) => (
+              <li key={id}>
+                <div className="flex items-center gap-2 font-medium">
+                  {label}
+                  <kbd className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{shortcut}</kbd>
+                </div>
+                <p className="mt-1 text-muted-foreground">{toolHints[id]}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="text-muted-foreground">
+            Hoàn tác bằng <kbd>Ctrl/⌘ + Z</kbd>. Làm lại bằng <kbd>Ctrl + Y</kbd> hoặc <kbd>Ctrl/⌘ + Shift + Z</kbd>.
+          </p>
+        </section>
+        <section className="space-y-2 border-t border-border pt-4">
+          <h2 className="font-semibold">3. Lưu kết quả</h2>
+          <p className="text-muted-foreground">
+            Chọn <strong>Copy ảnh</strong> để dán vào tài liệu, hoặc <strong>Tải ảnh</strong> để lưu PNG hay JPG.
+            Ảnh xuất giữ độ phân giải gốc.
+          </p>
+        </section>
+      </div>
+    </Sheet>
+  )
+}
+
+function ColorPalette({ color, onChange, label }: { color: string; onChange: (color: string) => void; label: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1" role="group" aria-label={label}>
+      {palette.map((swatch) => (
+        <Button key={swatch.value} type="button" variant="ghost" size="icon-xs"
+          aria-label={swatch.name} aria-pressed={color === swatch.value} title={swatch.name}
+          className="aria-pressed:ring-2 aria-pressed:ring-ring"
+          onClick={() => onChange(swatch.value)}>
+          <span className="size-4 rounded-full border border-border" style={{ background: swatch.value }} />
+        </Button>
+      ))}
+      <Input aria-label={`${label} tùy chỉnh`} type="color" value={color}
+        onChange={(event) => onChange(event.target.value)} className="h-8 w-12 p-1" />
+    </div>
+  )
+}
 
 function HistoryTooltip({ available, hint, children }: { available: boolean; hint: string; children: React.ReactElement }) {
   return <Tooltip trigger={available ? children : <span className="inline-flex">{children}</span>}>{hint}</Tooltip>
@@ -64,17 +136,25 @@ export default function ImageAnnotator() {
   const inputRef = useRef<HTMLInputElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const brushCursorRef = useRef<HTMLSpanElement>(null)
   const imageRef = useRef<HTMLImageElement | null>(null)
-  const dragRef = useRef<{ mode: 'draw' | 'move' | 'resize'; id: string; x: number; y: number; origin: Annotation; handle?: 'nw' | 'ne' | 'sw' | 'se' } | null>(null)
+  const dragRef = useRef<{ mode: 'draw' | 'move' | 'resize'; pointerId: number; id: string; x: number; y: number; origin: Annotation; handle?: 'nw' | 'ne' | 'sw' | 'se' } | null>(null)
   const objectUrlRef = useRef<string | null>(null)
   const historyRef = useRef<{ undo: Annotation[][]; redo: Annotation[][] }>({ undo: [], redo: [] })
   const [image, setImage] = useState<HTMLImageElement | null>(null)
   const [fileName, setFileName] = useState('')
   const [annotations, setAnnotations] = useState<Annotation[]>([])
   const annotationsRef = useRef(annotations)
+  const [blurDraft, setBlurDraft] = useState<{ item: Annotation; size: number } | null>(null)
+  const [textEditor, setTextEditor] = useState<{ mode: 'insert' | 'edit'; item: Annotation; value: string; maxSize: number } | null>(null)
+  const textEditorOpen = textEditor !== null
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tool, setTool] = useState<AnnotationTool>('select')
+  const [blurMode, setBlurMode] = useState<'rectangle' | 'brush'>('rectangle')
+  const [brushDiameter, setBrushDiameter] = useState(64)
+  const brushActive = tool === 'blur' && blurMode === 'brush'
   const [color, setColor] = useState('#E53935')
+  const [textColor, setTextColor] = useState('#E53935')
   const [toolSizes, setToolSizes] = useState<Partial<Record<AnnotationKind, number>>>({})
   const drawingTool = tool === 'select' ? null : tool
   const sizeOption = drawingTool ? sizeOptions[drawingTool] : null
@@ -114,6 +194,8 @@ export default function ImageAnnotator() {
       setAnnotations([])
       historyRef.current = { undo: [], redo: [] }
       setHistoryAvailability({ undo: 0, redo: 0 })
+      dragRef.current = null
+      setTextEditor(null)
       setSelectedId(null)
       setNextNumber(1)
       setZoom(1)
@@ -157,11 +239,15 @@ export default function ImageAnnotator() {
     context.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0)
     context.clearRect(0, 0, image.naturalWidth, image.naturalHeight)
     context.drawImage(image, 0, 0)
-    drawAnnotations(context, image, annotations, selectedId, scale)
-  }, [image, annotations, selectedId, displayWidth, displayHeight, scale])
+    const preview = blurDraft
+      ? annotations.map((item) => item === blurDraft.item && item.id === selectedId ? { ...item, size: blurDraft.size } : item)
+      : annotations
+    drawAnnotations(context, image, preview, selectedId, scale)
+  }, [image, annotations, blurDraft, selectedId, displayWidth, displayHeight, scale])
 
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
+      if (textEditorOpen || (event.target instanceof Element && event.target.closest('[role=dialog]'))) return
       const files = Array.from(event.clipboardData?.items ?? [])
         .filter((item) => item.type.startsWith('image/'))
         .map((item) => item.getAsFile())
@@ -173,7 +259,7 @@ export default function ImageAnnotator() {
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [loadFile])
+  }, [loadFile, textEditorOpen])
 
   const undo = useCallback(() => {
     const previous = historyRef.current.undo.pop()
@@ -196,14 +282,30 @@ export default function ImageAnnotator() {
     setHistoryAvailability({ undo: historyRef.current.undo.length, redo: historyRef.current.redo.length })
   }, [])
 
-  const editText = useCallback((item: Annotation) => {
-    const value = window.prompt(item.kind === 'number' ? 'Nhập số thứ tự' : 'Nhập nội dung văn bản', item.kind === 'number' ? String(item.number ?? 1) : item.text ?? '')
-    if (value === null) return
-    const updated = clone(annotationsRef.current).map((entry) => entry.id === item.id
-      ? item.kind === 'number' ? { ...entry, number: Number.parseInt(value, 10) || 1 } : { ...entry, text: value }
-      : entry)
-    commit(updated)
-  }, [commit])
+  const openTextEdit = (item: Annotation) => {
+    setSelectedId(item.id)
+    setTextEditor({ mode: 'edit', item, value: item.text ?? '', maxSize: Math.max(sizeOptions.text.max, Math.ceil(item.size)) })
+  }
+
+  const saveText = () => {
+    if (!textEditor || !textEditor.value.trim()) return
+    const { item, mode, value } = textEditor
+    const current = annotationsRef.current
+    if (mode === 'insert') {
+      commit([...current, { ...item, text: value }])
+      setSelectedId(item.id)
+      setTextColor(item.color)
+      setToolSizes((current) => ({ ...current, text: item.size }))
+    } else {
+      const existing = current.find((entry) => entry.id === item.id && entry.kind === 'text')
+      if (existing && (existing.text !== value || existing.color !== item.color || existing.size !== item.size)) {
+        commit(current.map((entry) => entry === existing
+          ? { ...entry, text: value, color: item.color, size: item.size }
+          : entry))
+      }
+    }
+    setTextEditor(null)
+  }
 
   const pointFromEvent = (event: { clientX: number; clientY: number; currentTarget: HTMLCanvasElement }) => {
     const bounds = event.currentTarget.getBoundingClientRect()
@@ -216,14 +318,31 @@ export default function ImageAnnotator() {
     for (const item of [...annotationsRef.current].reverse()) {
       if (!context) continue
       const bounds = getAnnotationBounds(context, item)
-      if (bounds && x >= bounds.left - 5 && x <= bounds.left + bounds.width + 5 && y >= bounds.top - 5 && y <= bounds.top + bounds.height + 5) return item
+      if (!bounds || x < bounds.left - 5 || x > bounds.left + bounds.width + 5 ||
+        y < bounds.top - 5 || y > bounds.top + bounds.height + 5) continue
+      if (!item.brush) return item
+      context.save()
+      context.resetTransform()
+      const inside = context.isPointInPath(getBlurBrushPath(item), x, y)
+      context.restore()
+      if (inside) return item
     }
     return null
   }
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!image || !canvasRef.current) return
+    if (textEditorOpen || !image || !canvasRef.current || event.button !== 0 || !event.isPrimary || dragRef.current) return
     const point = pointFromEvent(event)
+    if (tool === 'text') {
+      const hit = findHit(point.x, point.y)
+      if (hit?.kind === 'text') {
+        setSelectedId(hit.id)
+        return
+      }
+      const item: Annotation = { id: uid(), kind: 'text', ...point, width: 0, height: 0, color: textColor, size }
+      setTextEditor({ mode: 'insert', item, value: '', maxSize: sizeOptions.text.max })
+      return
+    }
     canvasRef.current.setPointerCapture(event.pointerId)
     if (tool === 'select') {
       const hit = findHit(point.x, point.y)
@@ -236,14 +355,8 @@ export default function ImageAnnotator() {
         { x: bounds.left, y: bounds.top + bounds.height, handle: 'sw' as const },
         { x: bounds.left + bounds.width, y: bounds.top + bounds.height, handle: 'se' as const },
       ]
-      const handle = corners.find((corner) => Math.hypot(point.x - corner.x, point.y - corner.y) < 14 / scale)
-      dragRef.current = { mode: handle ? 'resize' : 'move', id: hit.id, x: point.x, y: point.y, origin: { ...hit }, handle: handle?.handle }
-      return
-    }
-    if (tool === 'text') {
-      const item: Annotation = { id: uid(), kind: 'text', x: point.x, y: point.y, width: 0, height: 0, color, size, text: 'Văn bản' }
-      commit([...annotationsRef.current, item])
-      setSelectedId(item.id)
+      const handle = hit.brush ? undefined : corners.find((corner) => Math.hypot(point.x - corner.x, point.y - corner.y) < 14 / scale)
+      dragRef.current = { mode: handle ? 'resize' : 'move', pointerId: event.pointerId, id: hit.id, x: point.x, y: point.y, origin: hit, handle: handle?.handle }
       return
     }
     if (tool === 'number') {
@@ -255,23 +368,34 @@ export default function ImageAnnotator() {
     }
     const kind = tool as AnnotationKind
     const item: Annotation = { id: uid(), kind, x: point.x, y: point.y, width: 0, height: 0, color, size, fillOpacity: kind === 'rectangle' ? fillOpacity : 0 }
-    dragRef.current = { mode: 'draw', id: item.id, x: point.x, y: point.y, origin: item }
+    if (brushActive) item.brush = { diameter: brushDiameter, points: [{ x: 0, y: 0 }] }
+    dragRef.current = { mode: 'draw', pointerId: event.pointerId, id: item.id, x: point.x, y: point.y, origin: item }
     setSelectedId(item.id)
-    setAnnotations((current) => {
-      const next = [...current, item]
-      annotationsRef.current = next
-      return next
-    })
+    const next = [...annotationsRef.current, item]
+    annotationsRef.current = next
+    setAnnotations(next)
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const drag = dragRef.current
-    if (!drag) return
+    if (drag && drag.pointerId !== event.pointerId) return
     const point = pointFromEvent(event)
+    const cursor = brushCursorRef.current
+    if (cursor && event.pointerType !== 'touch') {
+      cursor.style.left = `${point.x * scale}px`
+      cursor.style.top = `${point.y * scale}px`
+      cursor.hidden = false
+    }
+    if (!drag) return
     const dx = point.x - drag.x
     const dy = point.y - drag.y
-    const next = clone(annotationsRef.current).map((item) => {
+    const next = annotationsRef.current.map((item) => {
       if (item.id !== drag.id) return item
+      if (drag.mode === 'draw' && item.brush) {
+        const last = item.brush.points.at(-1)
+        if (last?.x === dx && last.y === dy) return item
+        return { ...item, brush: { ...item.brush, points: [...item.brush.points, { x: dx, y: dy }] } }
+      }
       if (drag.mode === 'draw') return { ...item, width: dx, height: dy }
       if (drag.mode === 'move') return { ...drag.origin, x: drag.origin.x + dx, y: drag.origin.y + dy }
       const bounds = getAnnotationBounds(canvasRef.current!.getContext('2d')!, drag.origin)!
@@ -292,13 +416,26 @@ export default function ImageAnnotator() {
     setAnnotations(next)
   }
 
-  const onPointerUp = () => {
+  const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const drag = dragRef.current
-    if (!drag) return
+    if (!drag || drag.pointerId !== event.pointerId) return
+    if (drag.mode === 'draw' && drag.origin.brush) {
+      if (event.type === 'pointerup') {
+        onPointerMove(event)
+      } else {
+        const next = annotationsRef.current.filter((item) => item.id !== drag.id)
+        annotationsRef.current = next
+        setAnnotations(next)
+        setSelectedId(null)
+        dragRef.current = null
+        return
+      }
+    }
     dragRef.current = null
+    if (drag.mode !== 'draw' && annotationsRef.current.find((item) => item.id === drag.id) === drag.origin) return
     if (drag.mode === 'draw') {
       const result = annotationsRef.current.find((item) => item.id === drag.id)
-      if (result && Math.abs(result.width) < 5 && Math.abs(result.height) < 5) {
+      if (result && !result.brush && Math.abs(result.width) < 5 && Math.abs(result.height) < 5) {
         const filtered = annotationsRef.current.filter((item) => item.id !== drag.id)
         annotationsRef.current = filtered
         setAnnotations(filtered)
@@ -315,7 +452,13 @@ export default function ImageAnnotator() {
   const onDoubleClick = (event: ReactMouseEvent<HTMLCanvasElement>) => {
     const point = pointFromEvent(event)
     const hit = findHit(point.x, point.y)
-    if (hit && (hit.kind === 'text' || hit.kind === 'number')) editText(hit)
+    if (hit?.kind === 'text') openTextEdit(hit)
+    if (hit?.kind === 'number') {
+      const value = window.prompt('Nhập số thứ tự', String(hit.number ?? 1))
+      if (value === null) return
+      const number = Number.parseInt(value, 10) || 1
+      commit(annotationsRef.current.map((item) => item.id === hit.id ? { ...item, number } : item))
+    }
   }
 
   const exportCanvas = useCallback((format: 'image/png' | 'image/jpeg') => {
@@ -325,12 +468,13 @@ export default function ImageAnnotator() {
     output.height = image.naturalHeight
     const context = output.getContext('2d')
     if (!context) return null
+    context.drawImage(image, 0, 0)
+    drawAnnotations(context, image, annotationsRef.current)
     if (format === 'image/jpeg') {
+      context.globalCompositeOperation = 'destination-over'
       context.fillStyle = '#ffffff'
       context.fillRect(0, 0, output.width, output.height)
     }
-    context.drawImage(image, 0, 0)
-    drawAnnotations(context, image, annotationsRef.current)
     return output
   }, [image])
 
@@ -376,7 +520,7 @@ export default function ImageAnnotator() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
-      if (event.defaultPrevented || event.isComposing || target?.closest('[role=dialog], [role=alertdialog], [role=menu], [role=slider]') || target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '')) return
+      if (textEditorOpen || dragRef.current || event.defaultPrevented || event.isComposing || target?.closest('[role=dialog], [role=alertdialog], [role=menu], [role=slider]') || target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '')) return
       const command = event.metaKey || event.ctrlKey
       if (command && event.key.toLowerCase() === 'z') { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return }
       if (command && event.key.toLowerCase() === 'y') { event.preventDefault(); redo(); return }
@@ -385,10 +529,11 @@ export default function ImageAnnotator() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [deleteSelected, redo, selectedId, undo])
+  }, [deleteSelected, redo, selectedId, textEditorOpen, undo])
 
   const onFileChange = (event: ChangeEvent<HTMLInputElement>) => acceptFiles(event.target.files ?? [])
   const selected = annotations.find((item) => item.id === selectedId)
+  const activeTool = toolOptions.find(({ id }) => id === tool)
   const numberItems = annotations.filter((item) => item.kind === 'number')
 
   return (
@@ -402,7 +547,7 @@ export default function ImageAnnotator() {
               <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Công cụ chú thích">
                 {toolOptions.map(({ id, label, shortcut, icon: Icon }) => (
                   <Tooltip key={id} trigger={
-                      <Button type="button" variant={tool === id ? 'secondary' : 'ghost'} size="sm"
+                      <Button type="button" variant={tool === id ? 'default' : 'ghost'} size="sm"
                         className="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
                         aria-label={label} aria-keyshortcuts={shortcut} aria-pressed={tool === id}
                         onClick={() => setTool(id)}>
@@ -434,6 +579,7 @@ export default function ImageAnnotator() {
                   { label: 'Tải JPG', onSelect: () => downloadImage('jpg') },
                 ]}
               />
+              <AnnotatorHelp />
             </div>
           </section>
         )}
@@ -441,33 +587,87 @@ export default function ImageAnnotator() {
       <div className={`grid min-h-0 flex-1 ${image ? 'grid-rows-[auto_minmax(12rem,1fr)] lg:grid-cols-[minmax(0,1fr)_17rem] lg:grid-rows-[minmax(0,1fr)]' : 'grid-rows-1'}`}>
         {image && (
           <aside aria-label="Tùy chỉnh công cụ" className="h-40 shrink-0 overflow-auto border-b border-border bg-background p-4 lg:order-2 lg:h-auto lg:border-b-0 lg:border-l">
-            <h2 className="mb-4 text-sm font-semibold">{toolOptions.find(({ id }) => id === tool)?.label}</h2>
+            <h2 className="mb-2 text-sm font-semibold">{activeTool?.label}</h2>
+            <Collapsible className="mb-4" title="Cách dùng">
+              <p className="text-xs leading-relaxed text-muted-foreground">{toolHints[tool]}</p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Phím tắt <kbd className="ml-1 rounded bg-muted px-1.5 py-0.5 text-foreground">{activeTool?.shortcut}</kbd>
+              </p>
+            </Collapsible>
             {selected && (
               <div className="mb-4 flex items-center justify-between gap-2 border-b border-border pb-2">
                 <span className="text-xs text-muted-foreground">
-                  {selected.kind === 'number' ? `Thẻ số ${selected.number}` : toolOptions.find(({ id }) => id === selected.kind)?.label}
+                  {selected.brush ? 'Nét cọ mờ' : selected.kind === 'number' ? `Số ${selected.number}` : toolOptions.find(({ id }) => id === selected.kind)?.label}
                 </span>
+                {selected.kind === 'text' && (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => openTextEdit(selected)}>
+                    Sửa
+                  </Button>
+                )}
                 <Button type="button" variant="ghost" size="sm" onClick={deleteSelected}
                   aria-keyshortcuts="Delete Backspace" className="text-destructive">
                   <X aria-hidden="true" /> Xóa <kbd className="ml-1 text-xs">Del</kbd>
                 </Button>
               </div>
             )}
+            {selected?.kind === 'text' && (
+              <dl className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <div className="flex items-center gap-1.5">
+                  <dt>Màu chữ</dt>
+                  <dd className="flex items-center gap-1.5">
+                    <span aria-hidden="true" className="size-3 rounded-full border border-border"
+                      style={{ backgroundColor: selected.color }} />
+                    {selected.color.toUpperCase()}
+                  </dd>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <dt>Cỡ chữ</dt><dd>{Math.round(selected.size)} px</dd>
+                </div>
+              </dl>
+            )}
+            {selected?.kind === 'blur' && (
+              <div className="mb-4">
+                <Slider key={selected.id} label={selected.brush ? "Mức làm mờ nét cọ đã chọn" : "Mức làm mờ vùng đã chọn"}
+                  min={sizeOptions.blur.min} max={sizeOptions.blur.max}
+                  value={blurDraft?.item === selected ? blurDraft.size : selected.size}
+                  onValueChange={(value) => {
+                    if (annotationsRef.current.includes(selected)) setBlurDraft({ item: selected, size: value })
+                  }}
+                  onPointerCancel={() => setBlurDraft(null)}
+                  onLostPointerCapture={() => setBlurDraft(null)}
+                  onValueCommit={(value) => {
+                    setBlurDraft(null)
+                    if (value === selected.size || !annotationsRef.current.includes(selected)) return
+                    commit(annotationsRef.current.map((item) => item === selected ? { ...item, size: value } : item))
+                  }} />
+              </div>
+            )}
             {drawingTool && sizeOption ? (
               <div className="grid gap-4 sm:max-lg:grid-cols-2">
-                <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Màu chú thích">
-                  {palette.map((swatch) => (
-                    <Button key={swatch.value} type="button" variant="ghost" size="icon-xs"
-                      aria-label={swatch.name} aria-pressed={color === swatch.value} title={swatch.name}
-                      className="aria-pressed:ring-2 aria-pressed:ring-ring"
-                      onClick={() => setColor(swatch.value)}>
-                      <span className="size-4 rounded-full border border-border" style={{ background: swatch.value }} />
-                    </Button>
-                  ))}
-                  <Input aria-label="Màu tùy chỉnh" type="color" value={color}
-                    onChange={(event) => setColor(event.target.value)} className="h-8 w-12 p-1" />
-                </div>
-                <Slider label={`${sizeOption.label} · ${size} px`} min={sizeOption.min} max={sizeOption.max}
+                {drawingTool === 'blur' && (
+                  <>
+                    <div className="flex flex-wrap gap-1" role="group" aria-label="Chế độ làm mờ">
+                      <Button type="button" size="sm" variant={blurMode === 'rectangle' ? 'secondary' : 'ghost'}
+                        aria-pressed={blurMode === 'rectangle'} onClick={() => setBlurMode('rectangle')}>
+                        Vùng chữ nhật
+                      </Button>
+                      <Button type="button" size="sm" variant={blurMode === 'brush' ? 'secondary' : 'ghost'}
+                        aria-pressed={blurMode === 'brush'} onClick={() => setBlurMode('brush')}>
+                        Cọ mờ
+                      </Button>
+                    </div>
+                    {brushActive && <Slider label={`Kích thước cọ · ${brushDiameter} px`} min={8} max={240}
+                      value={brushDiameter} onValueChange={setBrushDiameter} />}
+                  </>
+                )}
+                {drawingTool !== 'blur' && (
+                  <ColorPalette
+                    color={drawingTool === 'text' ? textColor : color}
+                    onChange={drawingTool === 'text' ? setTextColor : setColor}
+                    label={drawingTool === 'text' ? 'Màu chữ mới' : 'Màu chú thích'}
+                  />
+                )}
+                <Slider label={`${drawingTool === 'blur' && selected?.kind === 'blur' ? (brushActive ? 'Mức mờ nét cọ mới' : 'Mức mờ vùng mới') : drawingTool === 'text' && selected?.kind === 'text' ? 'Cỡ chữ mới' : sizeOption.label} · ${size} px`} min={sizeOption.min} max={sizeOption.max}
                   value={size} onValueChange={(value) => setToolSizes((current) => ({ ...current, [drawingTool]: value }))} />
                 {tool === 'number' && (
                   <>
@@ -481,21 +681,28 @@ export default function ImageAnnotator() {
                     value={Math.round(fillOpacity * 100)} onValueChange={(value) => setFillOpacity(value / 100)} />
                 )}
               </div>
-            ) : !selected && (
-              <p className="text-sm text-muted-foreground">Chọn một chú thích trên ảnh để di chuyển, đổi kích thước hoặc xóa.</p>
-            )}
+            ) : null}
           </aside>
         )}
         <div className="flex min-h-0 min-w-0 flex-col bg-muted/60">
           <div className="relative min-h-0 flex-1">
             <section ref={stageRef} className="absolute inset-0 flex overflow-auto p-6 [scrollbar-gutter:stable_both-edges]" onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }} onDrop={(event) => { event.preventDefault(); acceptFiles(event.dataTransfer.files) }}>
-              {image ? <div className="m-auto flex shrink-0 items-center justify-center shadow-sm" style={{ width: displayWidth, height: displayHeight }}>
-                <canvas ref={canvasRef} width={displayWidth} height={displayHeight} style={{ width: displayWidth, height: displayHeight, touchAction: 'none', cursor: tool === 'select' ? selectedId ? 'move' : 'default' : 'crosshair' }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onDoubleClick={onDoubleClick} aria-label="Vùng ảnh để chú thích" />
+              {image ? <div className="relative m-auto flex shrink-0 items-center justify-center shadow-sm" style={{ width: displayWidth, height: displayHeight }}>
+                <canvas ref={canvasRef} tabIndex={-1} width={displayWidth} height={displayHeight} style={{ width: displayWidth, height: displayHeight, touchAction: 'none', cursor: brushActive ? 'none' : tool === 'select' ? selectedId ? 'move' : 'default' : 'crosshair' }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onLostPointerCapture={onPointerUp}
+                  onPointerLeave={() => { if (brushCursorRef.current) brushCursorRef.current.hidden = true }} onDoubleClick={onDoubleClick} aria-label="Vùng ảnh để chú thích" />
+                {brushActive && <span ref={brushCursorRef} hidden aria-hidden="true"
+                  className="pointer-events-none absolute -translate-1/2 rounded-full border border-white ring-1 ring-black/70"
+                  style={{ width: brushDiameter * scale, height: brushDiameter * scale }} />}
               </div> : (
                 <EmptyState className="m-auto w-full max-w-xl rounded-xl border border-dashed border-border bg-background"
                   icon={<ImagePlus />} title="Thả ảnh vào đây để bắt đầu"
-                  description="Bạn cũng có thể dán ảnh bằng Ctrl+V hoặc ⌘V. Ảnh được xử lý ngay trên trình duyệt."
-                  action={<Button type="button" onClick={() => inputRef.current?.click()}><Upload /> Chọn ảnh từ thiết bị</Button>}
+                  description="Kéo thả hoặc dán ảnh (Ctrl/⌘ + V), thêm chú thích rồi copy hoặc tải ảnh."
+                  action={
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <Button type="button" onClick={() => inputRef.current?.click()}><Upload /> Chọn ảnh từ thiết bị</Button>
+                      <AnnotatorHelp />
+                    </div>
+                  }
                 />
               )}
             </section>
@@ -509,8 +716,56 @@ export default function ImageAnnotator() {
           </div>}
         </div>
       </div>
+      <Dialog open={textEditorOpen} onOpenChange={(open) => { if (!open) setTextEditor(null) }}
+        onCloseAutoFocus={(event) => {
+          if (!canvasRef.current) return
+          event.preventDefault()
+          canvasRef.current.focus({ preventScroll: true })
+        }}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        title={textEditor?.mode === 'edit' ? 'Sửa văn bản' : 'Chèn văn bản'}
+        description="Nhấn Enter để xuống dòng. Dùng Ctrl hoặc ⌘ + Enter để xác nhận."
+        actions={
+          <>
+            <DialogClose asChild><Button type="button" variant="outline">Hủy</Button></DialogClose>
+            <Button type="submit" form="annotation-text-form" disabled={!textEditor?.value.trim()}>
+              {textEditor?.mode === 'edit' ? 'Lưu thay đổi' : 'Chèn văn bản'}
+            </Button>
+          </>
+        }>
+        <form id="annotation-text-form" className="grid gap-4" onSubmit={(event) => { event.preventDefault(); saveText() }}>
+          <Textarea label="Nội dung" rows={4} value={textEditor?.value ?? ''}
+            className="min-h-24 max-h-[30dvh] resize-y"
+            onChange={(event) => {
+              const value = event.target.value
+              setTextEditor((current) => current ? { ...current, value } : null)
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || (!event.ctrlKey && !event.metaKey) || event.nativeEvent.isComposing) return
+              event.preventDefault()
+              event.currentTarget.form?.requestSubmit()
+            }} />
+          {textEditor && (
+            <div className="grid gap-4">
+              <div className="grid gap-2">
+                <p className="text-sm font-medium">Màu chữ</p>
+                <ColorPalette label="Màu chữ" color={textEditor.item.color}
+                  onChange={(value) => setTextEditor((current) => current
+                    ? { ...current, item: { ...current.item, color: value } }
+                    : null)} />
+              </div>
+              <Slider label={`Cỡ chữ · ${Math.round(textEditor.item.size)} px`}
+                min={sizeOptions.text.min} max={textEditor.maxSize}
+                value={textEditor.item.size}
+                onValueChange={(value) => setTextEditor((current) => current
+                  ? { ...current, item: { ...current.item, size: value } }
+                  : null)} />
+            </div>
+          )}
+        </form>
+      </Dialog>
       <Toaster duration={2600} />
-      <div className="sr-only" aria-live="polite">{numberItems.length} thẻ số trên ảnh</div>
+      <div className="sr-only" aria-live="polite">Đã đặt {numberItems.length} số trên ảnh</div>
       </main>
       </TooltipProvider>
     </div>
