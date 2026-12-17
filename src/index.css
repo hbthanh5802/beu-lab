@@ -167,6 +167,13 @@
 }
 
 @layer base {
+  @media (pointer: fine) and (forced-colors: none) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--muted-foreground) var(--muted);
+    }
+  }
+
   * {
     @apply border-border outline-ring/50;
   }
