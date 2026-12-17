@@ -1,5 +1,5 @@
-export type AnnotationTool = 'select' | 'number' | 'rectangle' | 'arrow' | 'text' | 'blur' | 'mosaic'
-export type AnnotationKind = Exclude<AnnotationTool, 'select'>
+export type AnnotationTool = 'select' | 'hand' | 'number' | 'rectangle' | 'arrow' | 'text' | 'blur' | 'mosaic'
+export type AnnotationKind = Exclude<AnnotationTool, 'select' | 'hand'>
 
 export type Annotation = {
   id: string

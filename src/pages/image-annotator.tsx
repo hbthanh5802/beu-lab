@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import {
-  ChevronDown, CircleHelp, Clipboard, Crop, Download, EyeOff, ImagePlus,
+  ChevronDown, CircleHelp, Clipboard, Crop, Download, EyeOff, Hand, ImagePlus,
   MousePointer2, MoveUpRight, Redo2, RotateCcw, Square, Type, Undo2, Upload, X, ZoomIn, ZoomOut,
 } from 'lucide-react'
 import { AppHeader } from '@/components/app-header'
@@ -31,6 +31,7 @@ const palette = [
   { name: 'Trắng', value: '#FFFFFF' },
 ]
 const toolOptions: { id: AnnotationTool; label: string; shortcut: string; icon: typeof MousePointer2 }[] = [
+  { id: 'hand', label: 'Bàn tay', shortcut: 'H', icon: Hand },
   { id: 'select', label: 'Chọn', shortcut: 'V', icon: MousePointer2 },
   { id: 'number', label: 'Đánh số', shortcut: 'N', icon: CircleHelp },
   { id: 'rectangle', label: 'Khung', shortcut: 'R', icon: Square },
@@ -40,6 +41,7 @@ const toolOptions: { id: AnnotationTool; label: string; shortcut: string; icon: 
   { id: 'mosaic', label: 'Mosaic', shortcut: 'M', icon: Crop },
 ]
 const toolHints: Record<AnnotationTool, string> = {
+  hand: 'Phóng to rồi kéo ảnh để xem các góc khác. Bạn cũng có thể Tab vào vùng ảnh và dùng phím mũi tên.',
   select: 'Bấm vào chú thích để chọn, kéo để di chuyển hoặc nhấn Delete để xóa.',
   number: 'Bấm lên ảnh để đặt số. Bấm đúp vào số đã đặt để sửa.',
   rectangle: 'Kéo trên ảnh để khoanh vùng. Chỉnh độ dày viền và độ đậm nền ở bên dưới.',
@@ -57,7 +59,7 @@ const sizeOptions = {
   blur: { label: 'Mức làm mờ', initial: 40, min: 5, max: 160 },
 } satisfies Record<Exclude<AnnotationKind, 'mosaic'>, { label: string; initial: number; min: number; max: number }>
 
-const shortcuts: Record<string, AnnotationTool> = { v: 'select', n: 'number', r: 'rectangle', a: 'arrow', t: 'text', b: 'blur', m: 'mosaic' }
+const shortcuts: Record<string, AnnotationTool> = { h: 'hand', v: 'select', n: 'number', r: 'rectangle', a: 'arrow', t: 'text', b: 'blur', m: 'mosaic' }
 const clone = (items: Annotation[]) => items.map((item) => ({ ...item }))
 const uid = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
@@ -134,14 +136,19 @@ function ClearAnnotationsButton(props: React.ComponentProps<typeof Button> & { a
 export default function ImageAnnotator() {
   const inputRef = useRef<HTMLInputElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
+  const panRef = useRef<{ pointerId: number; x: number; y: number } | null>(null)
+  const [isPanning, setIsPanning] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const brushCursorRef = useRef<HTMLSpanElement>(null)
-  const imageRef = useRef<HTMLImageElement | null>(null)
+  const openImageButtonRef = useRef<HTMLButtonElement>(null)
   const dragRef = useRef<{ mode: 'draw' | 'move' | 'resize'; pointerId: number; id: string; x: number; y: number; origin: Annotation; handle?: 'nw' | 'ne' | 'sw' | 'se' } | null>(null)
-  const objectUrlRef = useRef<string | null>(null)
+  const imageRequestRef = useRef(0)
   const historyRef = useRef<{ undo: Annotation[][]; redo: Annotation[][] }>({ undo: [], redo: [] })
   const [image, setImage] = useState<HTMLImageElement | null>(null)
   const [fileName, setFileName] = useState('')
+  const [openImageDialog, setOpenImageDialog] = useState(false)
+  const [pendingImage, setPendingImage] = useState<{ image: HTMLImageElement; name: string } | null>(null)
+  const imageDialogOpen = openImageDialog || pendingImage !== null
   const [annotations, setAnnotations] = useState<Annotation[]>([])
   const annotationsRef = useRef(annotations)
   const [blurDraft, setBlurDraft] = useState<{ item: Annotation; size: number } | null>(null)
@@ -158,7 +165,7 @@ export default function ImageAnnotator() {
   const [color, setColor] = useState('#E53935')
   const [textColor, setTextColor] = useState('#E53935')
   const [toolSizes, setToolSizes] = useState<Partial<Record<AnnotationKind, number>>>({})
-  const drawingTool = tool === 'select' || tool === 'mosaic' ? null : tool
+  const drawingTool = tool === 'select' || tool === 'hand' || tool === 'mosaic' ? null : tool
   const sizeOption = drawingTool ? sizeOptions[drawingTool] : null
   const size = drawingTool ? toolSizes[drawingTool] ?? sizeOptions[drawingTool].initial : 1
   const [autoNumber, setAutoNumber] = useState(true)
@@ -178,37 +185,53 @@ export default function ImageAnnotator() {
     setAnnotations(next)
   }, [])
 
-  const loadFile = useCallback((file?: File) => {
-    if (!file) return
-    if (!file.type.startsWith('image/')) {
-      toast.error('Vui lòng chọn một tệp ảnh hợp lệ.')
-      return
-    }
+  const closeImageDialog = () => {
+    imageRequestRef.current += 1
+    setOpenImageDialog(false)
+    setPendingImage(null)
+  }
+
+  const applyImage = useCallback((next: { image: HTMLImageElement; name: string }) => {
+    setImage(next.image)
+    setFileName(next.name)
+    annotationsRef.current = []
+    setAnnotations([])
+    historyRef.current = { undo: [], redo: [] }
+    setHistoryAvailability({ undo: 0, redo: 0 })
+    dragRef.current = null
+    panRef.current = null
+    setIsPanning(false)
+    setBlurDraft(null)
+    setTextEditor(null)
+    setNumberEditor(null)
+    setSelectedId(null)
+    setNextNumber(1)
+    setZoom(1)
+    setOpenImageDialog(false)
+    setPendingImage(null)
+  }, [])
+
+  const loadFile = useCallback((file: File) => {
+    const request = ++imageRequestRef.current
     const url = URL.createObjectURL(file)
     const nextImage = new Image()
     nextImage.onload = () => {
-      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current)
-      objectUrlRef.current = url
-      imageRef.current = nextImage
-      setImage(nextImage)
-      setFileName(file.name || 'Ảnh đã dán')
-      annotationsRef.current = []
-      setAnnotations([])
-      historyRef.current = { undo: [], redo: [] }
-      setHistoryAvailability({ undo: 0, redo: 0 })
-      dragRef.current = null
-      setTextEditor(null)
-      setNumberEditor(null)
-      setSelectedId(null)
-      setNextNumber(1)
-      setZoom(1)
+      URL.revokeObjectURL(url)
+      if (request !== imageRequestRef.current) return
+      const next = { image: nextImage, name: file.name || 'Ảnh đã dán' }
+      const { undo, redo } = historyRef.current
+      if (annotationsRef.current.length || undo.length || redo.length) {
+        setPendingImage(next)
+      } else {
+        applyImage(next)
+      }
     }
     nextImage.onerror = () => {
       URL.revokeObjectURL(url)
-      toast.error('Không thể mở ảnh này trong trình duyệt.')
+      if (request === imageRequestRef.current) toast.error('Không thể mở ảnh này trong trình duyệt.')
     }
     nextImage.src = url
-  }, [])
+  }, [applyImage])
 
   const acceptFiles = useCallback((files: FileList | File[]) => {
     const file = Array.from(files).find((candidate) => candidate.type.startsWith('image/'))
@@ -250,19 +273,25 @@ export default function ImageAnnotator() {
 
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
-      if (editorOpen || (event.target instanceof Element && event.target.closest('[role=dialog]'))) return
-      const files = Array.from(event.clipboardData?.items ?? [])
-        .filter((item) => item.type.startsWith('image/'))
-        .map((item) => item.getAsFile())
-        .filter((item): item is File => Boolean(item))
-      if (files.length) {
+      if (event.defaultPrevented || editorOpen || pendingImage) return
+      const target = event.target instanceof Element ? event.target : null
+      if (target?.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')) return
+      if (target?.closest('[role=dialog], [role=alertdialog]') && !openImageDialog) return
+      const clipboard = event.clipboardData
+      if (!clipboard) return
+      const file = Array.from(clipboard.files).find((item) => item.type.startsWith('image/'))
+        ?? Array.from(clipboard.items)
+          .find((item) => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile()
+      if (file) {
         event.preventDefault()
-        loadFile(files[0])
+        loadFile(file)
+      } else if (openImageDialog) {
+        toast.error('Clipboard chưa có ảnh. Hãy sao chép ảnh hoặc chọn tệp từ thiết bị.')
       }
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [loadFile, editorOpen])
+  }, [loadFile, editorOpen, openImageDialog, pendingImage])
 
   const undo = useCallback(() => {
     const previous = historyRef.current.undo.pop()
@@ -334,7 +363,17 @@ export default function ImageAnnotator() {
   }
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (editorOpen || !image || !canvasRef.current || event.button !== 0 || !event.isPrimary || dragRef.current) return
+    if (imageDialogOpen || editorOpen || !image || !canvasRef.current || event.button !== 0 || !event.isPrimary || dragRef.current || panRef.current) return
+    if (tool === 'hand') {
+      const stage = stageRef.current
+      if (!stage) return
+      event.preventDefault()
+      stage.focus({ preventScroll: true })
+      event.currentTarget.setPointerCapture(event.pointerId)
+      panRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
+      setIsPanning(true)
+      return
+    }
     const point = pointFromEvent(event)
     if (tool === 'text') {
       const hit = findHit(point.x, point.y)
@@ -369,7 +408,7 @@ export default function ImageAnnotator() {
       setSelectedId(item.id)
       return
     }
-    const kind = tool as AnnotationKind
+    const kind = tool
     const item: Annotation = { id: uid(), kind, x: point.x, y: point.y, width: 0, height: 0, color, size, fillOpacity: kind === 'rectangle' ? fillOpacity : 0 }
     if (brushActive) item.brush = { diameter: brushDiameter, points: [{ x: 0, y: 0 }] }
     dragRef.current = { mode: 'draw', pointerId: event.pointerId, id: item.id, x: point.x, y: point.y, origin: item }
@@ -380,6 +419,16 @@ export default function ImageAnnotator() {
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const pan = panRef.current
+    if (pan) {
+      const stage = stageRef.current
+      if (pan.pointerId !== event.pointerId || !stage) return
+      stage.scrollLeft -= event.clientX - pan.x
+      stage.scrollTop -= event.clientY - pan.y
+      pan.x = event.clientX
+      pan.y = event.clientY
+      return
+    }
     const drag = dragRef.current
     if (drag && drag.pointerId !== event.pointerId) return
     const point = pointFromEvent(event)
@@ -420,6 +469,12 @@ export default function ImageAnnotator() {
   }
 
   const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (panRef.current?.pointerId === event.pointerId) {
+      if (event.type === 'pointerup') onPointerMove(event)
+      panRef.current = null
+      setIsPanning(false)
+      return
+    }
     const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
     if (drag.mode === 'draw' && drag.origin.brush) {
@@ -468,6 +523,7 @@ export default function ImageAnnotator() {
   }
 
   const onDoubleClick = (event: ReactMouseEvent<HTMLCanvasElement>) => {
+    if (tool === 'hand') return
     const point = pointFromEvent(event)
     const hit = findHit(point.x, point.y)
     if (hit?.kind === 'text') openTextEdit(hit)
@@ -533,7 +589,7 @@ export default function ImageAnnotator() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
-      if (editorOpen || dragRef.current || event.defaultPrevented || event.isComposing || target?.closest('[role=dialog], [role=alertdialog], [role=menu], [role=slider]') || target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '')) return
+      if (imageDialogOpen || editorOpen || dragRef.current || panRef.current || event.defaultPrevented || event.isComposing || target?.closest('[role=dialog], [role=alertdialog], [role=menu], [role=slider]') || target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '')) return
       const command = event.metaKey || event.ctrlKey
       if (command && event.key.toLowerCase() === 'z') { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return }
       if (command && event.key.toLowerCase() === 'y') { event.preventDefault(); redo(); return }
@@ -542,9 +598,12 @@ export default function ImageAnnotator() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [deleteSelected, redo, selectedId, editorOpen, undo])
+  }, [deleteSelected, redo, selectedId, editorOpen, imageDialogOpen, undo])
 
-  const onFileChange = (event: ChangeEvent<HTMLInputElement>) => acceptFiles(event.target.files ?? [])
+  const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    if (event.currentTarget.files?.length) acceptFiles(event.currentTarget.files)
+    event.currentTarget.value = ''
+  }
   const selected = annotations.find((item) => item.id === selectedId)
   const activeTool = toolOptions.find(({ id }) => id === tool)
   const numberItems = annotations.filter((item) => item.kind === 'number')
@@ -583,7 +642,7 @@ export default function ImageAnnotator() {
 
             <div className="flex min-w-0 flex-wrap items-center gap-1 sm:ml-auto" role="group" aria-label="Thao tác với ảnh">
               <span className="hidden max-w-32 truncate text-xs text-muted-foreground 2xl:inline" title={fileName}>{fileName}</span>
-              <Button type="button" variant="ghost" size="sm" onClick={() => inputRef.current?.click()}><Upload /> Mở ảnh</Button>
+              <Button ref={openImageButtonRef} type="button" variant="ghost" size="sm" onClick={() => setOpenImageDialog(true)}><Upload /> Mở ảnh</Button>
               <Button type="button" size="sm" isLoading={busy} onClick={copyImage}><Clipboard /> Copy ảnh</Button>
               <DropdownMenu
                 trigger={<Button type="button" variant="outline" size="sm"><Download /> Tải ảnh <ChevronDown /></Button>}
@@ -700,9 +759,9 @@ export default function ImageAnnotator() {
         )}
         <div className="flex min-h-0 min-w-0 flex-col bg-muted/60">
           <div className="relative min-h-0 flex-1">
-            <section ref={stageRef} className="absolute inset-0 flex overflow-auto p-6 [scrollbar-gutter:stable_both-edges]" onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }} onDrop={(event) => { event.preventDefault(); acceptFiles(event.dataTransfer.files) }}>
+            <section ref={stageRef} tabIndex={tool === 'hand' ? 0 : undefined} aria-label="Vùng xem ảnh" className="absolute inset-0 flex overflow-auto p-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [scrollbar-gutter:stable_both-edges]" onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }} onDrop={(event) => { event.preventDefault(); acceptFiles(event.dataTransfer.files) }}>
               {image ? <div className="relative m-auto flex shrink-0 items-center justify-center shadow-sm" style={{ width: displayWidth, height: displayHeight }}>
-                <canvas ref={canvasRef} tabIndex={-1} width={displayWidth} height={displayHeight} style={{ width: displayWidth, height: displayHeight, touchAction: 'none', cursor: brushActive ? 'none' : tool === 'select' ? selectedId ? 'move' : 'default' : 'crosshair' }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onLostPointerCapture={onPointerUp}
+                <canvas ref={canvasRef} tabIndex={-1} width={displayWidth} height={displayHeight} style={{ width: displayWidth, height: displayHeight, touchAction: 'none', cursor: isPanning ? 'grabbing' : tool === 'hand' ? 'grab' : brushActive ? 'none' : tool === 'select' ? selectedId ? 'move' : 'default' : 'crosshair' }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onLostPointerCapture={onPointerUp}
                   onPointerLeave={() => { if (brushCursorRef.current) brushCursorRef.current.hidden = true }} onDoubleClick={onDoubleClick} aria-label="Vùng ảnh để chú thích" />
                 {brushActive && <span ref={brushCursorRef} hidden aria-hidden="true"
                   className="pointer-events-none absolute -translate-1/2 rounded-full border border-white ring-1 ring-black/70"
@@ -730,6 +789,28 @@ export default function ImageAnnotator() {
           </div>}
         </div>
       </div>
+      <Dialog open={imageDialogOpen} onOpenChange={(open) => { if (!open) closeImageDialog() }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          const target = openImageButtonRef.current ?? canvasRef.current
+          target?.focus({ preventScroll: true })
+        }}
+        title={pendingImage ? 'Thay ảnh hiện tại?' : 'Mở ảnh mới'}
+        description={pendingImage
+          ? 'Thay ảnh sẽ xóa chú thích và lịch sử hoàn tác của ảnh hiện tại.'
+          : 'Chọn ảnh từ thiết bị hoặc dán ảnh ngay trong hộp thoại bằng Ctrl/⌘ + V.'}
+        actions={
+          <>
+            <DialogClose asChild><Button type="button" variant="outline">Hủy</Button></DialogClose>
+            {pendingImage ? (
+              <Button type="button" variant="destructive" onClick={() => applyImage(pendingImage)}>Thay ảnh</Button>
+            ) : (
+              <Button type="button" onClick={() => inputRef.current?.click()}><Upload /> Chọn ảnh từ thiết bị</Button>
+            )}
+          </>
+        }>
+        {pendingImage && <p className="break-all text-sm text-muted-foreground">Ảnh mới: {pendingImage.name}</p>}
+      </Dialog>
       <Dialog open={textEditor !== null} onOpenChange={(open) => { if (!open) setTextEditor(null) }}
         onCloseAutoFocus={(event) => {
           if (!canvasRef.current) return
