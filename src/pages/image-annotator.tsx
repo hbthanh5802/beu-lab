@@ -146,7 +146,10 @@ export default function ImageAnnotator() {
   const annotationsRef = useRef(annotations)
   const [blurDraft, setBlurDraft] = useState<{ item: Annotation; size: number } | null>(null)
   const [textEditor, setTextEditor] = useState<{ mode: 'insert' | 'edit'; item: Annotation; value: string; maxSize: number } | null>(null)
-  const textEditorOpen = textEditor !== null
+  const [numberEditor, setNumberEditor] = useState<{ id: string; value: string } | null>(null)
+  const editorOpen = textEditor !== null || numberEditor !== null
+  const editedNumber = Number(numberEditor?.value)
+  const validEditedNumber = Number.isSafeInteger(editedNumber) && editedNumber >= 1
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tool, setTool] = useState<AnnotationTool>('select')
   const [blurMode, setBlurMode] = useState<'rectangle' | 'brush'>('rectangle')
@@ -195,6 +198,7 @@ export default function ImageAnnotator() {
       setHistoryAvailability({ undo: 0, redo: 0 })
       dragRef.current = null
       setTextEditor(null)
+      setNumberEditor(null)
       setSelectedId(null)
       setNextNumber(1)
       setZoom(1)
@@ -246,7 +250,7 @@ export default function ImageAnnotator() {
 
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
-      if (textEditorOpen || (event.target instanceof Element && event.target.closest('[role=dialog]'))) return
+      if (editorOpen || (event.target instanceof Element && event.target.closest('[role=dialog]'))) return
       const files = Array.from(event.clipboardData?.items ?? [])
         .filter((item) => item.type.startsWith('image/'))
         .map((item) => item.getAsFile())
@@ -258,7 +262,7 @@ export default function ImageAnnotator() {
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [loadFile, textEditorOpen])
+  }, [loadFile, editorOpen])
 
   const undo = useCallback(() => {
     const previous = historyRef.current.undo.pop()
@@ -330,7 +334,7 @@ export default function ImageAnnotator() {
   }
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (textEditorOpen || !image || !canvasRef.current || event.button !== 0 || !event.isPrimary || dragRef.current) return
+    if (editorOpen || !image || !canvasRef.current || event.button !== 0 || !event.isPrimary || dragRef.current) return
     const point = pointFromEvent(event)
     if (tool === 'text') {
       const hit = findHit(point.x, point.y)
@@ -448,16 +452,26 @@ export default function ImageAnnotator() {
     setHistoryAvailability({ undo: historyRef.current.undo.length, redo: historyRef.current.redo.length })
   }
 
+  const openNumberEdit = (item: Annotation) => {
+    setSelectedId(item.id)
+    setNumberEditor({ id: item.id, value: String(item.number ?? 1) })
+  }
+
+  const saveNumber = () => {
+    if (!numberEditor || !validEditedNumber) return
+    const current = annotationsRef.current
+    const item = current.find(({ id, kind }) => id === numberEditor.id && kind === 'number')
+    if (item && (item.number ?? 1) !== editedNumber) {
+      commit(current.map((entry) => entry === item ? { ...item, number: editedNumber } : entry))
+    }
+    setNumberEditor(null)
+  }
+
   const onDoubleClick = (event: ReactMouseEvent<HTMLCanvasElement>) => {
     const point = pointFromEvent(event)
     const hit = findHit(point.x, point.y)
     if (hit?.kind === 'text') openTextEdit(hit)
-    if (hit?.kind === 'number') {
-      const value = window.prompt('Nhập số thứ tự', String(hit.number ?? 1))
-      if (value === null) return
-      const number = Number.parseInt(value, 10) || 1
-      commit(annotationsRef.current.map((item) => item.id === hit.id ? { ...item, number } : item))
-    }
+    if (hit?.kind === 'number') openNumberEdit(hit)
   }
 
   const exportCanvas = useCallback((format: 'image/png' | 'image/jpeg') => {
@@ -519,7 +533,7 @@ export default function ImageAnnotator() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
-      if (textEditorOpen || dragRef.current || event.defaultPrevented || event.isComposing || target?.closest('[role=dialog], [role=alertdialog], [role=menu], [role=slider]') || target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '')) return
+      if (editorOpen || dragRef.current || event.defaultPrevented || event.isComposing || target?.closest('[role=dialog], [role=alertdialog], [role=menu], [role=slider]') || target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '')) return
       const command = event.metaKey || event.ctrlKey
       if (command && event.key.toLowerCase() === 'z') { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return }
       if (command && event.key.toLowerCase() === 'y') { event.preventDefault(); redo(); return }
@@ -528,7 +542,7 @@ export default function ImageAnnotator() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [deleteSelected, redo, selectedId, textEditorOpen, undo])
+  }, [deleteSelected, redo, selectedId, editorOpen, undo])
 
   const onFileChange = (event: ChangeEvent<HTMLInputElement>) => acceptFiles(event.target.files ?? [])
   const selected = annotations.find((item) => item.id === selectedId)
@@ -598,8 +612,9 @@ export default function ImageAnnotator() {
                 <span className="text-xs text-muted-foreground">
                   {selected.brush ? 'Nét cọ mờ' : selected.kind === 'number' ? `Số ${selected.number}` : toolOptions.find(({ id }) => id === selected.kind)?.label}
                 </span>
-                {selected.kind === 'text' && (
-                  <Button type="button" variant="ghost" size="sm" onClick={() => openTextEdit(selected)}>
+                {(selected.kind === 'text' || selected.kind === 'number') && (
+                  <Button type="button" variant="ghost" size="sm"
+                    onClick={() => selected.kind === 'number' ? openNumberEdit(selected) : openTextEdit(selected)}>
                     Sửa
                   </Button>
                 )}
@@ -715,7 +730,7 @@ export default function ImageAnnotator() {
           </div>}
         </div>
       </div>
-      <Dialog open={textEditorOpen} onOpenChange={(open) => { if (!open) setTextEditor(null) }}
+      <Dialog open={textEditor !== null} onOpenChange={(open) => { if (!open) setTextEditor(null) }}
         onCloseAutoFocus={(event) => {
           if (!canvasRef.current) return
           event.preventDefault()
@@ -761,6 +776,30 @@ export default function ImageAnnotator() {
                   : null)} />
             </div>
           )}
+        </form>
+      </Dialog>
+      <Dialog open={numberEditor !== null} onOpenChange={(open) => { if (!open) setNumberEditor(null) }}
+        onCloseAutoFocus={(event) => {
+          if (!canvasRef.current) return
+          event.preventDefault()
+          canvasRef.current.focus({ preventScroll: true })
+        }}
+        title="Sửa số thứ tự"
+        description="Nhập số nguyên từ 1 trở lên rồi lưu để cập nhật số trên ảnh."
+        actions={
+          <>
+            <DialogClose asChild><Button type="button" variant="outline">Hủy</Button></DialogClose>
+            <Button type="submit" form="annotation-number-form" disabled={!validEditedNumber}>Lưu thay đổi</Button>
+          </>
+        }>
+        <form id="annotation-number-form" onSubmit={(event) => { event.preventDefault(); saveNumber() }}>
+          <Input label="Số thứ tự" type="number" inputMode="numeric" min={1} max={Number.MAX_SAFE_INTEGER}
+            step={1} required value={numberEditor?.value ?? ''}
+            onFocus={(event) => event.currentTarget.select()}
+            onChange={(event) => {
+              const value = event.target.value
+              setNumberEditor((current) => current ? { ...current, value } : null)
+            }} />
         </form>
       </Dialog>
       <Toaster duration={2600} />
