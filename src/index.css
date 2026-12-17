@@ -117,6 +117,42 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+@keyframes beu-accordion-expand {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes beu-accordion-collapse {
+  from {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+[data-slot="accordion-content"][data-state="open"] {
+  animation: beu-accordion-expand 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-slot="accordion-content"][data-state="closed"] {
+  animation: beu-accordion-collapse 180ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="accordion-content"] {
+    animation: none;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -19,6 +19,11 @@ const DialogDetail = lazy(() => import('@/pages/dialog-detail'))
 const AlertDialogDetail = lazy(() => import('@/pages/alert-dialog-detail'))
 const SheetDetail = lazy(() => import('@/pages/sheet-detail'))
 const PopoverDetail = lazy(() => import('@/pages/popover-detail'))
+const AccordionDetail = lazy(() => import('@/pages/accordion-detail'))
+const CollapsibleDetail = lazy(() => import('@/pages/collapsible-detail'))
+const BreadcrumbDetail = lazy(() => import('@/pages/breadcrumb-detail'))
+const TabsDetail = lazy(() => import('@/pages/tabs-detail'))
+const NavigationMenuDetail = lazy(() => import('@/pages/navigation-menu-detail'))
 
 function App() {
   return (
@@ -43,6 +48,11 @@ function App() {
         <Route path="/dev/components/alert-dialog" element={<AlertDialogDetail />} />
         <Route path="/dev/components/sheet" element={<SheetDetail />} />
         <Route path="/dev/components/popover" element={<PopoverDetail />} />
+        <Route path="/dev/components/accordion" element={<AccordionDetail />} />
+        <Route path="/dev/components/collapsible" element={<CollapsibleDetail />} />
+        <Route path="/dev/components/breadcrumb" element={<BreadcrumbDetail />} />
+        <Route path="/dev/components/tabs" element={<TabsDetail />} />
+        <Route path="/dev/components/navigation-menu" element={<NavigationMenuDetail />} />
         <Route path="*" element={<main className="min-h-svh bg-background" />} />
       </Routes>
     </Suspense>
