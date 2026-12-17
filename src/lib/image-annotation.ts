@@ -95,7 +95,7 @@ export function drawAnnotations(
         context.imageSmoothingEnabled = true
       }
       context.strokeStyle = `${item.color}cc`
-      context.lineWidth = Math.max(1, item.size / 4)
+      context.lineWidth = item.size
       context.strokeRect(left, top, width, height)
     }
     context.restore()
