@@ -80,7 +80,7 @@ function Select({
                     key={option.value}
                     value={option.value}
                     disabled={option.disabled}
-                    className="relative flex min-h-8 cursor-pointer items-center rounded-md py-1 pr-8 pl-2 text-sm outline-none select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+                    className="relative flex min-h-9 cursor-pointer items-center rounded-md py-1 pr-8 pl-2 text-sm outline-none select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
                   >
                     <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
                     <span className="absolute right-2 flex size-4 items-center justify-center">

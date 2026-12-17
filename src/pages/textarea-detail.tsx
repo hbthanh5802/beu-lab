@@ -2,6 +2,7 @@ import { useState } from "react"
 import { ArrowLeft } from "lucide-react"
 import { Link } from "react-router"
 import { Textarea } from "@/components/ui/textarea"
+import { Checkbox } from "@/components/ui/checkbox"
 import { CodeExamples } from "@/components/dev/code-examples"
 
 const maxLength = 240
@@ -54,14 +55,8 @@ function TextareaDetail() {
               </div>
             </div>
             <div className="grid content-center gap-4 p-5">
-              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" checked={disabled} onChange={(event) => setDisabled(event.target.checked)} className="size-4 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-                Disabled
-              </label>
-              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" checked={showError} onChange={(event) => setShowError(event.target.checked)} className="size-4 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-                Show error
-              </label>
+              <Checkbox label="Disabled" checked={disabled} onCheckedChange={(checked) => setDisabled(checked === true)} />
+              <Checkbox label="Show error" checked={showError} onCheckedChange={(checked) => setShowError(checked === true)} />
             </div>
           </div>
         </section>

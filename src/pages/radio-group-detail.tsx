@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { ArrowLeft } from "lucide-react"
 import { Link } from "react-router"
+import { Button } from "@/components/ui/button"
 import { RadioGroup, type RadioOption } from "@/components/ui/radio-group"
 import { CodeExamples } from "@/components/dev/code-examples"
 
@@ -21,7 +22,7 @@ function RadioGroupDetail() {
         <nav aria-label="Breadcrumb" className="mb-7 text-sm text-muted-foreground"><Link to="/dev" className="hover:text-foreground">Components</Link><span className="mx-2">/</span><span className="text-foreground" aria-current="page">Radio Group</span></nav>
         <div className="flex flex-wrap items-center gap-3"><h1 className="text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">Radio Group</h1><span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">Installed</span></div>
         <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">Chọn một giá trị trong danh sách lựa chọn loại trừ lẫn nhau.</p>
-        <section aria-labelledby="playground-heading" className="mt-10 overflow-hidden rounded-xl border border-border"><div className="border-b border-border px-5 py-3"><h2 id="playground-heading" className="font-medium">Playground</h2></div><div className="grid gap-5 bg-muted/20 p-8 md:grid-cols-[1fr_auto]"><RadioGroup label="Gói dịch vụ" description="Chọn gói phù hợp với nhóm của bạn." options={plans} value={plan} onValueChange={(value) => { setPlan(value); setShowError(false) }} error={showError ? "Vui lòng chọn một gói." : undefined} name="plan" required /><div className="flex flex-col justify-between gap-4"><p className="text-sm text-muted-foreground">Giá trị: <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">{plan}</code></p><button type="button" onClick={() => setShowError(true)} className="min-h-9 cursor-pointer rounded-lg border border-border px-3 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Show error</button></div></div></section>
+        <section aria-labelledby="playground-heading" className="mt-10 overflow-hidden rounded-xl border border-border"><div className="border-b border-border px-5 py-3"><h2 id="playground-heading" className="font-medium">Playground</h2></div><div className="grid gap-5 bg-muted/20 p-8 md:grid-cols-[1fr_auto]"><RadioGroup label="Gói dịch vụ" description="Chọn gói phù hợp với nhóm của bạn." options={plans} value={plan} onValueChange={(value) => { setPlan(value); setShowError(false) }} error={showError ? "Vui lòng chọn một gói." : undefined} name="plan" required /><div className="flex flex-col justify-between gap-4"><p className="text-sm text-muted-foreground">Giá trị: <code className="rounded bg-muted px-1.5 py-0.5 text-foreground">{plan}</code></p><Button type="button" variant="outline" onClick={() => setShowError(true)}>Show error</Button></div></div></section>
         <section aria-labelledby="usage-heading" className="mt-14"><h2 id="usage-heading" className="text-xl font-semibold tracking-tight">Cách dùng</h2><pre className="mt-4 overflow-x-auto rounded-xl border border-border bg-muted/20 p-5 text-sm leading-6"><code>{`<RadioGroup
   label="Gói dịch vụ"
   options={[

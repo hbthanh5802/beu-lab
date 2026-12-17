@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { ArrowLeft } from "lucide-react"
 import { Link } from "react-router"
+import { Button } from "@/components/ui/button"
 import { Select, type SelectOption } from "@/components/ui/select"
 import { CodeExamples } from "@/components/dev/code-examples"
 
@@ -62,9 +63,9 @@ function SelectDetail() {
             </div>
             <div className="grid content-center gap-4 p-5">
               <p className="text-sm text-muted-foreground">Giá trị: <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">{role || "chưa chọn"}</code></p>
-              <button type="button" onClick={() => setShowError(true)} className="min-h-9 cursor-pointer rounded-lg border border-border px-3 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Button type="button" variant="outline" onClick={() => setShowError(true)}>
                 Show error
-              </button>
+              </Button>
             </div>
           </div>
         </section>

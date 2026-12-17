@@ -15,6 +15,8 @@ const SliderDetail = lazy(() => import('@/pages/slider-detail'))
 const AlertDetail = lazy(() => import('@/pages/alert-detail'))
 const EmptyStateDetail = lazy(() => import('@/pages/empty-state-detail'))
 const SonnerDetail = lazy(() => import('@/pages/sonner-detail'))
+const DialogDetail = lazy(() => import('@/pages/dialog-detail'))
+const AlertDialogDetail = lazy(() => import('@/pages/alert-dialog-detail'))
 
 function App() {
   return (
@@ -35,6 +37,8 @@ function App() {
         <Route path="/dev/components/alert" element={<AlertDetail />} />
         <Route path="/dev/components/empty-state" element={<EmptyStateDetail />} />
         <Route path="/dev/components/sonner" element={<SonnerDetail />} />
+        <Route path="/dev/components/dialog" element={<DialogDetail />} />
+        <Route path="/dev/components/alert-dialog" element={<AlertDialogDetail />} />
         <Route path="*" element={<main className="min-h-svh bg-background" />} />
       </Routes>
     </Suspense>

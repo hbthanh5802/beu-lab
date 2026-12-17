@@ -2,6 +2,8 @@ import { useState } from "react"
 import { ArrowLeft, Plus } from "lucide-react"
 import { Link } from "react-router"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Select } from "@/components/ui/select"
 
 const variants = ["default", "secondary", "outline", "ghost", "destructive", "link"] as const
 const sizes = ["xs", "sm", "default", "lg"] as const
@@ -49,22 +51,9 @@ function ButtonDetail() {
               </Button>
             </div>
             <div className="grid content-center gap-4 p-5">
-              <label className="grid gap-1.5 text-sm font-medium">
-                Variant
-                <select value={variant} onChange={(event) => setVariant(event.target.value as (typeof variants)[number])} className="h-9 cursor-pointer rounded-md border border-input bg-background px-2.5 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  {variants.map((item) => <option key={item} value={item}>{item}</option>)}
-                </select>
-              </label>
-              <label className="grid gap-1.5 text-sm font-medium">
-                Size
-                <select value={size} onChange={(event) => setSize(event.target.value as (typeof playgroundSizes)[number])} className="h-9 cursor-pointer rounded-md border border-input bg-background px-2.5 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  {playgroundSizes.map((item) => <option key={item} value={item}>{item}</option>)}
-                </select>
-              </label>
-              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" checked={disabled} onChange={(event) => setDisabled(event.target.checked)} className="size-4 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-                Disabled
-              </label>
+              <Select label="Variant" options={variants.map((item) => ({ value: item, label: item }))} value={variant} onValueChange={(value) => setVariant(value as (typeof variants)[number])} />
+              <Select label="Size" options={playgroundSizes.map((item) => ({ value: item, label: item }))} value={size} onValueChange={(value) => setSize(value as (typeof playgroundSizes)[number])} />
+              <Checkbox label="Disabled" checked={disabled} onCheckedChange={(checked) => setDisabled(checked === true)} />
             </div>
           </div>
         </section>
@@ -87,7 +76,7 @@ function ButtonDetail() {
         <section aria-labelledby="sizes-heading" className="mt-14">
           <div className="mb-5">
             <h2 id="sizes-heading" className="text-xl font-semibold tracking-tight">Sizes</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Bốn size nội dung và bốn size dành cho nút chỉ có icon.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Size nội dung lần lượt là 28, 32, 36 và 40px; size mặc định là 36px. Bản icon giữ cùng thang kích cỡ.</p>
           </div>
           <div className="rounded-xl border border-border">
             <div className="grid gap-5 border-b border-border p-5 sm:grid-cols-[120px_1fr] sm:items-center">

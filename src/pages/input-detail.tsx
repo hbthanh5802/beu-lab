@@ -2,6 +2,8 @@ import { useState } from "react"
 import { ArrowLeft } from "lucide-react"
 import { Link } from "react-router"
 import { Input } from "@/components/ui/input"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Select } from "@/components/ui/select"
 import { CodeExamples } from "@/components/dev/code-examples"
 
 const inputTypes = ["text", "email", "search", "url", "number"] as const
@@ -52,20 +54,9 @@ function InputDetail() {
               </div>
             </div>
             <div className="grid content-center gap-4 p-5">
-              <label className="grid gap-1.5 text-sm font-medium">
-                Type
-                <select value={type} onChange={(event) => setType(event.target.value as (typeof inputTypes)[number])} className="h-9 cursor-pointer rounded-md border border-input bg-background px-2.5 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  {inputTypes.map((item) => <option key={item} value={item}>{item}</option>)}
-                </select>
-              </label>
-              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" checked={disabled} onChange={(event) => setDisabled(event.target.checked)} className="size-4 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-                Disabled
-              </label>
-              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" checked={showError} onChange={(event) => setShowError(event.target.checked)} className="size-4 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-                Show error
-              </label>
+              <Select label="Type" options={inputTypes.map((item) => ({ value: item, label: item }))} value={type} onValueChange={(value) => setType(value as (typeof inputTypes)[number])} />
+              <Checkbox label="Disabled" checked={disabled} onCheckedChange={(checked) => setDisabled(checked === true)} />
+              <Checkbox label="Show error" checked={showError} onCheckedChange={(checked) => setShowError(checked === true)} />
             </div>
           </div>
         </section>
