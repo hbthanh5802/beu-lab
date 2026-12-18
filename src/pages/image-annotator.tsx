@@ -14,12 +14,13 @@ import { DropdownMenu } from '@/components/ui/dropdown-menu'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Sheet } from '@/components/ui/sheet'
+import { Select } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { Toaster } from '@/components/ui/sonner'
 import { toast } from '@/components/ui/sonner-toast'
-import { drawAnnotations, getAnnotationBounds, getBlurBrushPath, type Annotation, type AnnotationKind, type AnnotationTool } from '@/lib/image-annotation'
+import { drawAnnotations, getAnnotationBounds, getBlurBrushPath, incrementAnnotationNumber, isAnnotationNumber, type NumberingMode, type Annotation, type AnnotationKind, type AnnotationTool } from '@/lib/image-annotation'
 
 const palette = [
   { name: 'Đỏ', value: '#E53935' },
@@ -43,7 +44,7 @@ const toolOptions: { id: AnnotationTool; label: string; shortcut: string; icon: 
 const toolHints: Record<AnnotationTool, string> = {
   hand: 'Phóng to rồi kéo ảnh để xem các góc khác. Bạn cũng có thể Tab vào vùng ảnh và dùng phím mũi tên.',
   select: 'Bấm vào chú thích để chọn, kéo để di chuyển hoặc nhấn Delete để xóa.',
-  number: 'Bấm lên ảnh để đặt số. Bấm đúp vào số đã đặt để sửa.',
+  number: 'Bấm lên ảnh để đặt số nguyên hoặc số phân cấp (1.1, 1.2). Bấm đúp vào số đã đặt để sửa.',
   rectangle: 'Kéo trên ảnh để khoanh vùng. Chỉnh độ dày viền và độ đậm nền ở bên dưới.',
   arrow: 'Kéo từ điểm bắt đầu đến nơi đầu mũi tên sẽ chỉ vào.',
   text: 'Bấm lên ảnh, nhập nội dung rồi chọn Chèn văn bản. Bấm đúp vào chữ để sửa.',
@@ -60,6 +61,10 @@ const sizeOptions = {
 } satisfies Record<Exclude<AnnotationKind, 'mosaic'>, { label: string; initial: number; min: number; max: number }>
 
 const shortcuts: Record<string, AnnotationTool> = { h: 'hand', v: 'select', n: 'number', r: 'rectangle', a: 'arrow', t: 'text', b: 'blur', m: 'mosaic' }
+type Numbering = { mode: NumberingMode; integer: string; hierarchical: string }
+type HistoryEntry = { annotations: Annotation[]; numbering: Numbering }
+
+const defaultNumbering: Numbering = { mode: 'integer', integer: '1', hierarchical: '1.1' }
 const clone = (items: Annotation[]) => items.map((item) => ({ ...item }))
 const uid = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
@@ -143,7 +148,7 @@ export default function ImageAnnotator() {
   const openImageButtonRef = useRef<HTMLButtonElement>(null)
   const dragRef = useRef<{ mode: 'draw' | 'move' | 'resize'; pointerId: number; id: string; x: number; y: number; origin: Annotation; handle?: 'nw' | 'ne' | 'sw' | 'se' } | null>(null)
   const imageRequestRef = useRef(0)
-  const historyRef = useRef<{ undo: Annotation[][]; redo: Annotation[][] }>({ undo: [], redo: [] })
+  const historyRef = useRef<{ undo: HistoryEntry[]; redo: HistoryEntry[] }>({ undo: [], redo: [] })
   const [image, setImage] = useState<HTMLImageElement | null>(null)
   const [fileName, setFileName] = useState('')
   const [openImageDialog, setOpenImageDialog] = useState(false)
@@ -155,8 +160,8 @@ export default function ImageAnnotator() {
   const [textEditor, setTextEditor] = useState<{ mode: 'insert' | 'edit'; item: Annotation; value: string; maxSize: number } | null>(null)
   const [numberEditor, setNumberEditor] = useState<{ id: string; value: string } | null>(null)
   const editorOpen = textEditor !== null || numberEditor !== null
-  const editedNumber = Number(numberEditor?.value)
-  const validEditedNumber = Number.isSafeInteger(editedNumber) && editedNumber >= 1
+  const editedNumber = numberEditor?.value ?? ''
+  const validEditedNumber = isAnnotationNumber(editedNumber)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tool, setTool] = useState<AnnotationTool>('select')
   const [blurMode, setBlurMode] = useState<'rectangle' | 'brush'>('rectangle')
@@ -169,7 +174,14 @@ export default function ImageAnnotator() {
   const sizeOption = drawingTool ? sizeOptions[drawingTool] : null
   const size = drawingTool ? toolSizes[drawingTool] ?? sizeOptions[drawingTool].initial : 1
   const [autoNumber, setAutoNumber] = useState(true)
-  const [nextNumber, setNextNumber] = useState(1)
+  const [numbering, setNumbering] = useState<Numbering>(defaultNumbering)
+  const numberingRef = useRef(numbering)
+  const nextNumber = numbering[numbering.mode]
+  const validNextNumber = isAnnotationNumber(nextNumber, numbering.mode)
+  const updateNumbering = useCallback((next: Numbering) => {
+    numberingRef.current = next
+    setNumbering(next)
+  }, [])
   const [fillOpacity, setFillOpacity] = useState(0)
   const [historyAvailability, setHistoryAvailability] = useState({ undo: 0, redo: 0 })
   const [zoom, setZoom] = useState(1)
@@ -177,7 +189,7 @@ export default function ImageAnnotator() {
   const [busy, setBusy] = useState(false)
 
   const commit = useCallback((next: Annotation[]) => {
-    historyRef.current.undo.push(clone(annotationsRef.current))
+    historyRef.current.undo.push({ annotations: clone(annotationsRef.current), numbering: numberingRef.current })
     if (historyRef.current.undo.length > 80) historyRef.current.undo.shift()
     historyRef.current.redo = []
     setHistoryAvailability({ undo: historyRef.current.undo.length, redo: historyRef.current.redo.length })
@@ -205,11 +217,11 @@ export default function ImageAnnotator() {
     setTextEditor(null)
     setNumberEditor(null)
     setSelectedId(null)
-    setNextNumber(1)
+    updateNumbering({ ...defaultNumbering, mode: numberingRef.current.mode })
     setZoom(1)
     setOpenImageDialog(false)
     setPendingImage(null)
-  }, [])
+  }, [updateNumbering])
 
   const loadFile = useCallback((file: File) => {
     const request = ++imageRequestRef.current
@@ -296,23 +308,23 @@ export default function ImageAnnotator() {
   const undo = useCallback(() => {
     const previous = historyRef.current.undo.pop()
     if (!previous) return
-    historyRef.current.redo.push(clone(annotationsRef.current))
-    annotationsRef.current = previous
-    setAnnotations(previous)
+    historyRef.current.redo.push({ annotations: clone(annotationsRef.current), numbering: numberingRef.current })
+    annotationsRef.current = previous.annotations
+    setAnnotations(previous.annotations)
     setSelectedId(null)
-    setNextNumber(Math.max(1, ...previous.filter((item) => item.kind === 'number').map((item) => (item.number ?? 0) + 1)))
+    updateNumbering(previous.numbering)
     setHistoryAvailability({ undo: historyRef.current.undo.length, redo: historyRef.current.redo.length })
-  }, [])
+  }, [updateNumbering])
   const redo = useCallback(() => {
     const next = historyRef.current.redo.pop()
     if (!next) return
-    historyRef.current.undo.push(clone(annotationsRef.current))
-    annotationsRef.current = next
-    setAnnotations(next)
+    historyRef.current.undo.push({ annotations: clone(annotationsRef.current), numbering: numberingRef.current })
+    annotationsRef.current = next.annotations
+    setAnnotations(next.annotations)
     setSelectedId(null)
-    setNextNumber(Math.max(1, ...next.filter((item) => item.kind === 'number').map((item) => (item.number ?? 0) + 1)))
+    updateNumbering(next.numbering)
     setHistoryAvailability({ undo: historyRef.current.undo.length, redo: historyRef.current.redo.length })
-  }, [])
+  }, [updateNumbering])
 
   const openTextEdit = (item: Annotation) => {
     setSelectedId(item.id)
@@ -402,9 +414,18 @@ export default function ImageAnnotator() {
       return
     }
     if (tool === 'number') {
+      const hit = findHit(point.x, point.y)
+      if (hit?.kind === 'number') {
+        setSelectedId(hit.id)
+        return
+      }
+      if (!validNextNumber) {
+        toast.error('Nhập số tiếp theo hợp lệ trong bảng tùy chỉnh.')
+        return
+      }
       const item: Annotation = { id: uid(), kind: 'number', x: point.x, y: point.y, width: 0, height: 0, color, size, number: nextNumber }
       commit([...annotationsRef.current, item])
-      if (autoNumber) setNextNumber((value) => value + 1)
+      if (autoNumber) updateNumbering({ ...numbering, [numbering.mode]: incrementAnnotationNumber(nextNumber) })
       setSelectedId(item.id)
       return
     }
@@ -501,7 +522,10 @@ export default function ImageAnnotator() {
         return
       }
     }
-    historyRef.current.undo.push(clone(drag.mode === 'draw' ? annotationsRef.current.filter((item) => item.id !== drag.id) : annotationsRef.current.map((item) => item.id === drag.id ? drag.origin : item)))
+    historyRef.current.undo.push({
+      annotations: clone(drag.mode === 'draw' ? annotationsRef.current.filter((item) => item.id !== drag.id) : annotationsRef.current.map((item) => item.id === drag.id ? drag.origin : item)),
+      numbering: numberingRef.current,
+    })
     if (historyRef.current.undo.length > 80) historyRef.current.undo.shift()
     historyRef.current.redo = []
     setHistoryAvailability({ undo: historyRef.current.undo.length, redo: historyRef.current.redo.length })
@@ -516,7 +540,7 @@ export default function ImageAnnotator() {
     if (!numberEditor || !validEditedNumber) return
     const current = annotationsRef.current
     const item = current.find(({ id, kind }) => id === numberEditor.id && kind === 'number')
-    if (item && (item.number ?? 1) !== editedNumber) {
+    if (item && String(item.number ?? 1) !== editedNumber) {
       commit(current.map((entry) => entry === item ? { ...item, number: editedNumber } : entry))
     }
     setNumberEditor(null)
@@ -636,7 +660,7 @@ export default function ImageAnnotator() {
               <HistoryTooltip available={Boolean(historyAvailability.undo)} hint="Hoàn tác (Ctrl/⌘+Z)"><Button type="button" variant="ghost" size="icon-sm" aria-label="Hoàn tác" onClick={undo} className="disabled:pointer-events-none" disabled={!historyAvailability.undo}><Undo2 /></Button></HistoryTooltip>
               <HistoryTooltip available={Boolean(historyAvailability.redo)} hint="Làm lại (Ctrl+Y / ⌘+Shift+Z)"><Button type="button" variant="ghost" size="icon-sm" aria-label="Làm lại" onClick={redo} className="disabled:pointer-events-none" disabled={!historyAvailability.redo}><Redo2 /></Button></HistoryTooltip>
               <AlertDialog title="Xóa tất cả chú thích?" description="Bạn có thể hoàn tác để khôi phục các chú thích."
-                confirmLabel="Xóa tất cả" onConfirm={() => { commit([]); setSelectedId(null); setNextNumber(1) }}
+                confirmLabel="Xóa tất cả" onConfirm={() => { commit([]); setSelectedId(null); updateNumbering({ ...defaultNumbering, mode: numberingRef.current.mode }) }}
                 trigger={<ClearAnnotationsButton disabled={!annotations.length} />} />
             </div>
 
@@ -745,8 +769,18 @@ export default function ImageAnnotator() {
                 {tool === 'number' && (
                   <>
                     <Switch label="Tự tăng số" checked={autoNumber} onCheckedChange={setAutoNumber} />
-                    <Input label="Số tiếp theo" type="number" min={1} value={nextNumber}
-                      onChange={(event) => setNextNumber(Math.max(1, Math.trunc(Number(event.target.value) || 1)))} />
+                    <Select label="Kiểu đánh số" value={numbering.mode}
+                      onValueChange={(value) => {
+                        if (value === 'integer' || value === 'hierarchical') updateNumbering({ ...numbering, mode: value })
+                      }}
+                      options={[
+                        { value: 'integer', label: 'Số nguyên (1, 2, 3)' },
+                        { value: 'hierarchical', label: 'Phân cấp (1.1, 1.2)' },
+                      ]} />
+                    <Input label="Số tiếp theo" type="text" inputMode={numbering.mode === 'integer' ? 'numeric' : 'decimal'} value={nextNumber}
+                      description={numbering.mode === 'hierarchical' ? 'Tự tăng phần sau dấu chấm, ví dụ 1.9 → 1.10.' : 'Ví dụ 1, 2, 3.'}
+                      error={validNextNumber ? undefined : numbering.mode === 'integer' ? 'Nhập số nguyên dương.' : 'Nhập dạng 1.1 hoặc 2.3.'}
+                      onChange={(event) => updateNumbering({ ...numbering, [numbering.mode]: event.target.value })} />
                   </>
                 )}
                 {tool === 'rectangle' && (
@@ -866,7 +900,7 @@ export default function ImageAnnotator() {
           canvasRef.current.focus({ preventScroll: true })
         }}
         title="Sửa số thứ tự"
-        description="Nhập số nguyên từ 1 trở lên rồi lưu để cập nhật số trên ảnh."
+        description="Nhập số nguyên hoặc số phân cấp, ví dụ 1, 1.1 hoặc 1.10."
         actions={
           <>
             <DialogClose asChild><Button type="button" variant="outline">Hủy</Button></DialogClose>
@@ -874,8 +908,8 @@ export default function ImageAnnotator() {
           </>
         }>
         <form id="annotation-number-form" onSubmit={(event) => { event.preventDefault(); saveNumber() }}>
-          <Input label="Số thứ tự" type="number" inputMode="numeric" min={1} max={Number.MAX_SAFE_INTEGER}
-            step={1} required value={numberEditor?.value ?? ''}
+          <Input label="Số thứ tự" type="text" inputMode="decimal" required value={numberEditor?.value ?? ''}
+            error={numberEditor && !validEditedNumber ? 'Nhập số nguyên dương hoặc dạng 1.1.' : undefined}
             onFocus={(event) => event.currentTarget.select()}
             onChange={(event) => {
               const value = event.target.value

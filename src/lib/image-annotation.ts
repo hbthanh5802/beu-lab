@@ -11,9 +11,25 @@ export type Annotation = {
   color: string
   size: number
   text?: string
-  number?: number
+  number?: string | number
   fillOpacity?: number
   brush?: { diameter: number; points: ReadonlyArray<{ x: number; y: number }> }
+}
+
+export type NumberingMode = 'integer' | 'hierarchical'
+
+export function isAnnotationNumber(value: string, mode?: NumberingMode) {
+  const pattern = mode === 'integer' ? /^[1-9][0-9]*$/
+    : mode === 'hierarchical' ? /^[1-9][0-9]*\.[0-9]+$/
+    : /^[1-9][0-9]*(?:\.[0-9]+)?$/
+  return pattern.test(value)
+}
+
+export function incrementAnnotationNumber(value: string) {
+  const parts = value.split('.')
+  const last = parts[parts.length - 1]
+  parts[parts.length - 1] = (BigInt(last) + 1n).toString().padStart(last.length, '0')
+  return parts.join('.')
 }
 
 export function getBlurBrushPath(item: Annotation) {
@@ -93,7 +109,13 @@ export function drawAnnotations(
       context.font = `700 ${Math.max(12, radius * 1.05)}px Geist Variable, Arial, sans-serif`
       context.textAlign = 'center'
       context.textBaseline = 'middle'
-      context.fillText(String(item.number ?? 1), item.x, item.y + 0.5)
+      const label = String(item.number ?? 1)
+      const labelWidth = context.measureText(label).width
+      const fontSize = Math.max(12, radius * 1.05)
+      if (labelWidth > radius * 1.7) {
+        context.font = `700 ${fontSize * radius * 1.7 / labelWidth}px Geist Variable, Arial, sans-serif`
+      }
+      context.fillText(label, item.x, item.y + 0.5, radius * 1.7)
     } else if (item.kind === 'rectangle') {
       if ((item.fillOpacity ?? 0) > 0) {
         context.globalAlpha = item.fillOpacity ?? 0
