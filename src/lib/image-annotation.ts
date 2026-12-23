@@ -16,20 +16,83 @@ export type Annotation = {
   brush?: { diameter: number; points: ReadonlyArray<{ x: number; y: number }> }
 }
 
-export type NumberingMode = 'integer' | 'hierarchical'
-
-export function isAnnotationNumber(value: string, mode?: NumberingMode) {
-  const pattern = mode === 'integer' ? /^[1-9][0-9]*$/
-    : mode === 'hierarchical' ? /^[1-9][0-9]*\.[0-9]+$/
-    : /^[1-9][0-9]*(?:\.[0-9]+)?$/
-  return pattern.test(value)
+export function isAnnotationNumber(value: string) {
+  return value === value.trim() &&
+    /^(?:[1-9][0-9]*(?:\.[0-9]+)?(?:[a-z]+|[A-Z]+)?|[a-z]+|[A-Z]+)$/.test(value)
 }
 
 export function incrementAnnotationNumber(value: string) {
+  const suffix = value.match(/[a-zA-Z]+$/)?.[0]
+  if (suffix) {
+    const base = suffix === suffix.toUpperCase() ? 65 : 97
+    const letters = suffix.split('')
+    for (let i = letters.length - 1; i >= 0; i--) {
+      const code = letters[i].charCodeAt(0)
+      if (code < base + 25) {
+        letters[i] = String.fromCharCode(code + 1)
+        return value.slice(0, -suffix.length) + letters.join('')
+      }
+      letters[i] = String.fromCharCode(base)
+    }
+    return value.slice(0, -suffix.length) + String.fromCharCode(base) + letters.join('')
+  }
+
   const parts = value.split('.')
   const last = parts[parts.length - 1]
   parts[parts.length - 1] = (BigInt(last) + 1n).toString().padStart(last.length, '0')
   return parts.join('.')
+}
+
+export function decrementAnnotationNumber(value: string): string | null {
+  const suffix = value.match(/[a-zA-Z]+$/)?.[0]
+  if (suffix) {
+    const base = suffix === suffix.toUpperCase() ? 65 : 97
+    const letters = suffix.split('')
+    for (let i = letters.length - 1; i >= 0; i--) {
+      const code = letters[i].charCodeAt(0)
+      if (code > base) {
+        letters[i] = String.fromCharCode(code - 1)
+        return value.slice(0, -suffix.length) + letters.join('')
+      }
+      letters[i] = String.fromCharCode(base + 25)
+    }
+    return letters.length > 1
+      ? value.slice(0, -suffix.length) + letters.slice(1).join('')
+      : null
+  }
+
+  const parts = value.split('.')
+  const last = parts[parts.length - 1]
+  const number = BigInt(last)
+  if (number <= (parts.length === 1 ? 1n : 0n)) return null
+  const previous = (number - 1n).toString()
+  parts[parts.length - 1] = last.startsWith('0') ? previous.padStart(last.length, '0') : previous
+  return parts.join('.')
+}
+
+export function drawNumberBadge(context: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string, label: string, outlined = false) {
+  context.save()
+  context.beginPath()
+  const borderWidth = radius * 0.12
+  context.arc(x, y, outlined ? radius - borderWidth / 2 : radius, 0, Math.PI * 2)
+  context.fillStyle = outlined ? '#ffffff' : color
+  context.fill()
+  if (outlined) {
+    context.lineWidth = borderWidth
+    context.strokeStyle = color
+    context.stroke()
+  }
+  context.fillStyle = outlined ? color : '#ffffff'
+  const fontSize = Math.max(12, radius * 1.05)
+  context.font = `700 ${fontSize}px Geist Variable, Arial, sans-serif`
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  const labelWidth = context.measureText(label).width
+  if (labelWidth > radius * 1.7) {
+    context.font = `700 ${fontSize * radius * 1.7 / labelWidth}px Geist Variable, Arial, sans-serif`
+  }
+  context.fillText(label, x, y + 0.5, radius * 1.7)
+  context.restore()
 }
 
 export function getBlurBrushPath(item: Annotation) {
@@ -100,22 +163,7 @@ export function drawAnnotations(
     context.lineJoin = 'round'
 
     if (item.kind === 'number') {
-      const radius = item.size
-      context.beginPath()
-      context.arc(item.x, item.y, radius, 0, Math.PI * 2)
-      context.fillStyle = item.color
-      context.fill()
-      context.fillStyle = '#ffffff'
-      context.font = `700 ${Math.max(12, radius * 1.05)}px Geist Variable, Arial, sans-serif`
-      context.textAlign = 'center'
-      context.textBaseline = 'middle'
-      const label = String(item.number ?? 1)
-      const labelWidth = context.measureText(label).width
-      const fontSize = Math.max(12, radius * 1.05)
-      if (labelWidth > radius * 1.7) {
-        context.font = `700 ${fontSize * radius * 1.7 / labelWidth}px Geist Variable, Arial, sans-serif`
-      }
-      context.fillText(label, item.x, item.y + 0.5, radius * 1.7)
+      drawNumberBadge(context, item.x, item.y, item.size, item.color, String(item.number ?? 1))
     } else if (item.kind === 'rectangle') {
       if ((item.fillOpacity ?? 0) > 0) {
         context.globalAlpha = item.fillOpacity ?? 0

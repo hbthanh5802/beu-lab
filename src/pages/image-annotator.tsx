@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import {
-  ChevronDown, CircleHelp, Clipboard, Crop, Download, EyeOff, Hand, ImagePlus,
-  MousePointer2, MoveUpRight, Redo2, RotateCcw, Square, Type, Undo2, Upload, X, ZoomIn, ZoomOut,
+  ArrowRight, ChevronDown, CircleHelp, Clipboard, Crop, Download, EyeOff, Hand, ImagePlus,
+  Minus, MousePointer2, MoveUpRight, Plus, Redo2, RotateCcw, Square, Type, Undo2, Upload, X, ZoomIn, ZoomOut,
 } from 'lucide-react'
 import { AppHeader } from '@/components/app-header'
 import { Button } from '@/components/ui/button'
@@ -13,14 +13,15 @@ import { Textarea } from '@/components/ui/textarea'
 import { DropdownMenu } from '@/components/ui/dropdown-menu'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Card } from '@/components/ui/card'
 import { Sheet } from '@/components/ui/sheet'
-import { Select } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { Toaster } from '@/components/ui/sonner'
 import { toast } from '@/components/ui/sonner-toast'
-import { drawAnnotations, getAnnotationBounds, getBlurBrushPath, incrementAnnotationNumber, isAnnotationNumber, type NumberingMode, type Annotation, type AnnotationKind, type AnnotationTool } from '@/lib/image-annotation'
+import { decrementAnnotationNumber, drawNumberBadge, drawAnnotations, getAnnotationBounds, getBlurBrushPath, incrementAnnotationNumber, isAnnotationNumber, type Annotation, type AnnotationKind, type AnnotationTool } from '@/lib/image-annotation'
 
 const palette = [
   { name: 'Đỏ', value: '#E53935' },
@@ -44,7 +45,7 @@ const toolOptions: { id: AnnotationTool; label: string; shortcut: string; icon: 
 const toolHints: Record<AnnotationTool, string> = {
   hand: 'Phóng to rồi kéo ảnh để xem các góc khác. Bạn cũng có thể Tab vào vùng ảnh và dùng phím mũi tên.',
   select: 'Bấm vào chú thích để chọn, kéo để di chuyển hoặc nhấn Delete để xóa.',
-  number: 'Bấm lên ảnh để đặt số nguyên hoặc số phân cấp (1.1, 1.2). Bấm đúp vào số đã đặt để sửa.',
+  number: 'Nhập số hoặc chữ (1, 1.1a, A), rồi bấm lên ảnh để đặt. Bấm đúp vào số đã đặt để sửa.',
   rectangle: 'Kéo trên ảnh để khoanh vùng. Chỉnh độ dày viền và độ đậm nền ở bên dưới.',
   arrow: 'Kéo từ điểm bắt đầu đến nơi đầu mũi tên sẽ chỉ vào.',
   text: 'Bấm lên ảnh, nhập nội dung rồi chọn Chèn văn bản. Bấm đúp vào chữ để sửa.',
@@ -61,12 +62,35 @@ const sizeOptions = {
 } satisfies Record<Exclude<AnnotationKind, 'mosaic'>, { label: string; initial: number; min: number; max: number }>
 
 const shortcuts: Record<string, AnnotationTool> = { h: 'hand', v: 'select', n: 'number', r: 'rectangle', a: 'arrow', t: 'text', b: 'blur', m: 'mosaic' }
-type Numbering = { mode: NumberingMode; integer: string; hierarchical: string }
-type HistoryEntry = { annotations: Annotation[]; numbering: Numbering }
+type HistoryEntry = { annotations: Annotation[]; numbering: string }
 
-const defaultNumbering: Numbering = { mode: 'integer', integer: '1', hierarchical: '1.1' }
+const defaultNumbering = '1'
 const clone = (items: Annotation[]) => items.map((item) => ({ ...item }))
 const uid = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+
+function NumberBadgePreview({ value, color, size, label, outlined = false }: { value: string; color: string; size: number; label: string; outlined?: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const displaySize = Math.min(68, Math.max(32, size * 1.75))
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context) return
+    context.clearRect(0, 0, canvas.width, canvas.height)
+    drawNumberBadge(context, size, size, size, color, value, outlined)
+  }, [value, color, size, outlined])
+
+  return (
+    <div className="grid min-w-0 justify-items-center gap-1.5">
+      <div className="grid h-20 w-full place-items-center">
+        <canvas ref={canvasRef} width={size * 2} height={size * 2}
+          className="h-auto max-w-full" style={{ width: displaySize }}
+          role="img" aria-label={value} />
+      </div>
+      <span className="text-xs text-muted-foreground">{label}</span>
+    </div>
+  )
+}
 
 function AnnotatorHelp() {
   return (
@@ -174,11 +198,13 @@ export default function ImageAnnotator() {
   const sizeOption = drawingTool ? sizeOptions[drawingTool] : null
   const size = drawingTool ? toolSizes[drawingTool] ?? sizeOptions[drawingTool].initial : 1
   const [autoNumber, setAutoNumber] = useState(true)
-  const [numbering, setNumbering] = useState<Numbering>(defaultNumbering)
+  const [numbering, setNumbering] = useState(defaultNumbering)
   const numberingRef = useRef(numbering)
-  const nextNumber = numbering[numbering.mode]
-  const validNextNumber = isAnnotationNumber(nextNumber, numbering.mode)
-  const updateNumbering = useCallback((next: Numbering) => {
+  const nextNumber = numbering
+  const validNextNumber = isAnnotationNumber(nextNumber)
+  const nextPreviewNumber = validNextNumber ? incrementAnnotationNumber(nextNumber) : null
+  const previousNumber = validNextNumber ? decrementAnnotationNumber(nextNumber) : null
+  const updateNumbering = useCallback((next: string) => {
     numberingRef.current = next
     setNumbering(next)
   }, [])
@@ -217,7 +243,7 @@ export default function ImageAnnotator() {
     setTextEditor(null)
     setNumberEditor(null)
     setSelectedId(null)
-    updateNumbering({ ...defaultNumbering, mode: numberingRef.current.mode })
+    updateNumbering(defaultNumbering)
     setZoom(1)
     setOpenImageDialog(false)
     setPendingImage(null)
@@ -425,7 +451,7 @@ export default function ImageAnnotator() {
       }
       const item: Annotation = { id: uid(), kind: 'number', x: point.x, y: point.y, width: 0, height: 0, color, size, number: nextNumber }
       commit([...annotationsRef.current, item])
-      if (autoNumber) updateNumbering({ ...numbering, [numbering.mode]: incrementAnnotationNumber(nextNumber) })
+      if (autoNumber) updateNumbering(incrementAnnotationNumber(nextNumber))
       setSelectedId(item.id)
       return
     }
@@ -660,7 +686,7 @@ export default function ImageAnnotator() {
               <HistoryTooltip available={Boolean(historyAvailability.undo)} hint="Hoàn tác (Ctrl/⌘+Z)"><Button type="button" variant="ghost" size="icon-sm" aria-label="Hoàn tác" onClick={undo} className="disabled:pointer-events-none" disabled={!historyAvailability.undo}><Undo2 /></Button></HistoryTooltip>
               <HistoryTooltip available={Boolean(historyAvailability.redo)} hint="Làm lại (Ctrl+Y / ⌘+Shift+Z)"><Button type="button" variant="ghost" size="icon-sm" aria-label="Làm lại" onClick={redo} className="disabled:pointer-events-none" disabled={!historyAvailability.redo}><Redo2 /></Button></HistoryTooltip>
               <AlertDialog title="Xóa tất cả chú thích?" description="Bạn có thể hoàn tác để khôi phục các chú thích."
-                confirmLabel="Xóa tất cả" onConfirm={() => { commit([]); setSelectedId(null); updateNumbering({ ...defaultNumbering, mode: numberingRef.current.mode }) }}
+                confirmLabel="Xóa tất cả" onConfirm={() => { commit([]); setSelectedId(null); updateNumbering(defaultNumbering) }}
                 trigger={<ClearAnnotationsButton disabled={!annotations.length} />} />
             </div>
 
@@ -686,6 +712,21 @@ export default function ImageAnnotator() {
             <h2 className="mb-2 text-sm font-semibold">{activeTool?.label}</h2>
             <Collapsible className="mb-4" title="Cách dùng">
               <p className="text-xs leading-relaxed text-muted-foreground">{toolHints[tool]}</p>
+              {tool === 'number' && (
+                <div className="mt-3 space-y-2 border-t border-border pt-3 text-xs">
+                  <p className="font-medium text-foreground">Các kiểu đánh số</p>
+                  <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1.5 text-muted-foreground">
+                    <dt>Số nguyên</dt><dd className="font-mono text-foreground">1 → 2 → 3</dd>
+                    <dt>Phân cấp</dt><dd className="font-mono text-foreground">1.1 → 1.2</dd>
+                    <dt>Số và chữ</dt><dd className="font-mono text-foreground">2a → 2b</dd>
+                    <dt>Phân cấp và chữ</dt><dd className="font-mono text-foreground">1.1A → 1.1B</dd>
+                    <dt>Chữ độc lập</dt><dd className="font-mono text-foreground">A → B → C</dd>
+                  </dl>
+                  <p className="leading-relaxed text-muted-foreground">
+                    Có thể dùng chữ hoa hoặc chữ thường. Tự tăng phần cuối, ví dụ <span className="font-mono text-foreground">1.9 → 1.10</span> và <span className="font-mono text-foreground">z → aa</span>.
+                  </p>
+                </div>
+              )}
               <p className="mt-2 text-xs text-muted-foreground">
                 Phím tắt <kbd className="ml-1 rounded bg-muted px-1.5 py-0.5 text-foreground">{activeTool?.shortcut}</kbd>
               </p>
@@ -769,18 +810,52 @@ export default function ImageAnnotator() {
                 {tool === 'number' && (
                   <>
                     <Switch label="Tự tăng số" checked={autoNumber} onCheckedChange={setAutoNumber} />
-                    <Select label="Kiểu đánh số" value={numbering.mode}
-                      onValueChange={(value) => {
-                        if (value === 'integer' || value === 'hierarchical') updateNumbering({ ...numbering, mode: value })
-                      }}
-                      options={[
-                        { value: 'integer', label: 'Số nguyên (1, 2, 3)' },
-                        { value: 'hierarchical', label: 'Phân cấp (1.1, 1.2)' },
-                      ]} />
-                    <Input label="Số tiếp theo" type="text" inputMode={numbering.mode === 'integer' ? 'numeric' : 'decimal'} value={nextNumber}
-                      description={numbering.mode === 'hierarchical' ? 'Tự tăng phần sau dấu chấm, ví dụ 1.9 → 1.10.' : 'Ví dụ 1, 2, 3.'}
-                      error={validNextNumber ? undefined : numbering.mode === 'integer' ? 'Nhập số nguyên dương.' : 'Nhập dạng 1.1 hoặc 2.3.'}
-                      onChange={(event) => updateNumbering({ ...numbering, [numbering.mode]: event.target.value })} />
+                    <div className="grid min-w-0 gap-2 sm:max-lg:col-span-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="annotation-next-number">Số tiếp theo</Label>
+                        <span className="text-xs text-muted-foreground">Xem trước</span>
+                      </div>
+                      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-1.5">
+                        <Button type="button" variant="outline" size="icon" aria-label="Giảm số"
+                          disabled={previousNumber === null} onClick={() => {
+                            if (previousNumber !== null) updateNumbering(previousNumber)
+                          }}><Minus aria-hidden="true" /></Button>
+                        <Input id="annotation-next-number" type="text" value={nextNumber}
+                          aria-invalid={!validNextNumber}
+                          aria-describedby={validNextNumber ? undefined : 'annotation-number-error'}
+                          className="text-center font-semibold tabular-nums"
+                          onChange={(event) => updateNumbering(event.target.value)} />
+                        <Button type="button" variant="outline" size="icon" aria-label="Tăng số"
+                          disabled={nextPreviewNumber === null} onClick={() => {
+                            if (nextPreviewNumber !== null) updateNumbering(nextPreviewNumber)
+                          }}><Plus aria-hidden="true" /></Button>
+                      </div>
+                      {!validNextNumber && (
+                        <p id="annotation-number-error" className="text-xs text-destructive">Nhập số hoặc chữ cùng kiểu hoa/thường, ví dụ 1.1a, 2B, A.</p>
+                      )}
+                      <Card className="gap-0 overflow-hidden bg-muted/30 py-0 shadow-none">
+                        {validNextNumber && nextPreviewNumber !== null ? (
+                          <>
+                            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-[size:16px_16px] px-3 py-3">
+                              <NumberBadgePreview value={nextNumber} color={color} size={size} label="Sắp đặt" />
+                              <span className="grid justify-items-center gap-1 text-muted-foreground" aria-hidden="true">
+                                <span className="text-sm font-semibold">{autoNumber ? '+1' : '='}</span>
+                                <ArrowRight className="size-6" strokeWidth={2.5} />
+                              </span>
+                              <NumberBadgePreview value={autoNumber ? nextPreviewNumber : nextNumber} color={color} size={size} label="Kế tiếp" outlined />
+                            </div>
+                            <div className="flex items-start justify-between gap-2 border-t border-border bg-background/60 px-3 py-2 text-xs">
+                              <span className="min-w-0 break-all text-muted-foreground">
+                                {autoNumber ? 'Tự tăng:' : 'Giữ nguyên:'} {nextNumber} → {autoNumber ? nextPreviewNumber : nextNumber}
+                              </span>
+                              <span className="shrink-0 tabular-nums text-muted-foreground">{size} px</span>
+                            </div>
+                          </>
+                        ) : (
+                          <p className="p-4 text-center text-xs text-muted-foreground">Nhập giá trị hợp lệ để xem trước.</p>
+                        )}
+                      </Card>
+                    </div>
                   </>
                 )}
                 {tool === 'rectangle' && (
@@ -900,7 +975,7 @@ export default function ImageAnnotator() {
           canvasRef.current.focus({ preventScroll: true })
         }}
         title="Sửa số thứ tự"
-        description="Nhập số nguyên hoặc số phân cấp, ví dụ 1, 1.1 hoặc 1.10."
+        description="Nhập số hoặc chữ, ví dụ 1, 1.1, 1.1a, 2B hoặc A."
         actions={
           <>
             <DialogClose asChild><Button type="button" variant="outline">Hủy</Button></DialogClose>
@@ -908,8 +983,8 @@ export default function ImageAnnotator() {
           </>
         }>
         <form id="annotation-number-form" onSubmit={(event) => { event.preventDefault(); saveNumber() }}>
-          <Input label="Số thứ tự" type="text" inputMode="decimal" required value={numberEditor?.value ?? ''}
-            error={numberEditor && !validEditedNumber ? 'Nhập số nguyên dương hoặc dạng 1.1.' : undefined}
+          <Input label="Số thứ tự" type="text" required value={numberEditor?.value ?? ''}
+            error={numberEditor && !validEditedNumber ? 'Nhập số hoặc chữ cùng kiểu hoa/thường, ví dụ 1.1a, 2B, A.' : undefined}
             onFocus={(event) => event.currentTarget.select()}
             onChange={(event) => {
               const value = event.target.value
