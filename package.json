@@ -7,12 +7,15 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "media:api": "node --disable-warning=ExperimentalWarning --experimental-strip-types server/index.ts",
+    "test:media": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test server/media.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "jszip": "^3.10.1",
     "lucide-react": "^1.93.0",
     "radix-ui": "^1.8.4",
     "react": "^19.3.1",

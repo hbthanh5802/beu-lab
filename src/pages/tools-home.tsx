@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, ImagePlus, Search, SearchX } from 'lucide-react'
+import { ArrowUpRight, ImagePlus, Link2, Search, SearchX } from 'lucide-react'
 import { Link } from 'react-router'
 import { AppHeader } from '@/components/app-header'
 import { Badge } from '@/components/ui/badge'
@@ -15,6 +15,13 @@ const tools = [
     description: 'Đánh số, vẽ khung, thêm mũi tên và làm mờ thông tin trên ảnh chụp màn hình.',
     tags: ['PNG / JPG', 'Xử lý trên thiết bị'],
     icon: ImagePlus,
+  },
+  {
+    href: '/tools/media-downloader',
+    title: 'Tải media',
+    description: 'Lấy link video, ảnh và audio từ bài đăng công khai.',
+    tags: ['Video / Ảnh / Audio', 'ZIP'],
+    icon: Link2,
   },
 ]
 
