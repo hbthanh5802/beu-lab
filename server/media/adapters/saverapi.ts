@@ -53,11 +53,25 @@ export async function resolveSaverApi(
   const url = new URL(endpoint)
   url.searchParams.set('url', source.url)
   const signal = AbortSignal.timeout(30_000)
+  let phase = 'request'
   try {
-    const response = await fetcher(url, {
+    let response = await fetcher(url, {
       headers: { 'x-api-key': apiKey.trim(), Accept: 'application/json' },
-      redirect: 'error', signal,
+      redirect: 'manual', signal,
     })
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('Location')
+      if (!location) throw new Error('Provider redirect without location')
+      const destination = new URL(location, url)
+      if (destination.protocol !== 'https:' || destination.hostname !== url.hostname || destination.port) {
+        throw new Error('Provider redirected outside its trusted origin')
+      }
+      await response.body?.cancel().catch(() => {})
+      response = await fetcher(destination, {
+        headers: { 'x-api-key': apiKey.trim(), Accept: 'application/json' },
+        redirect: 'error', signal,
+      })
+    }
     if (!response.ok) {
       const retryAfter = response.status === 429 ? await retryDelay(response) : undefined
       if (response.status !== 429) void response.body?.cancel().catch(() => {})
@@ -65,7 +79,9 @@ export async function resolveSaverApi(
         [502, 'provider_failure', 'Nhà cung cấp gặp lỗi. Hãy thử lại sau.']
       throw new ResolveError(status, code, message, retryAfter)
     }
+    phase = 'response_body'
     const data = await readJson(response.body, 65_536)
+    phase = 'normalize_response'
     const file = publicAsset(data.download_url)
     const type = typeof data.type === 'string' ? data.type.toLowerCase() : ''
     if (data.error === true || !file || !Object.hasOwn(types, type)) {
@@ -87,6 +103,14 @@ export async function resolveSaverApi(
     }
   } catch (error) {
     if (error instanceof ResolveError) throw error
+    const cause = error instanceof Error ? error.cause : undefined
+    const causeCode = cause && typeof cause === 'object' && 'code' in cause && typeof cause.code === 'string' && /^[A-Z0-9_-]{1,64}$/.test(cause.code)
+      ? cause.code : undefined
+    console.error('[media] SaverAPI request failed', {
+      phase,
+      errorName: error instanceof Error ? error.name : 'UnknownError',
+      causeCode,
+    })
     if (signal.aborted) throw new ResolveError(...errors[504], undefined, { cause: error })
     throw new ResolveError(502, 'provider_failure', 'Không đọc được phản hồi từ nhà cung cấp. Hãy thử lại sau.', undefined, { cause: error })
   }
